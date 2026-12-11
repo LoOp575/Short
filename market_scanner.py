@@ -88,6 +88,7 @@ def parse_binance_klines(raw: Any, interval_ms: int, *, now_ms: int | None = Non
             close_time = int(item[6])
             row = {
                 "timestamp": open_time,
+                "close_time": close_time,
                 "open": float(item[1]),
                 "high": float(item[2]),
                 "low": float(item[3]),
@@ -116,17 +117,20 @@ def _fetch_candles(symbol: str, interval: str, limit: int, interval_ms: int) -> 
 def _scan_one(ticker: dict[str, Any]) -> dict[str, Any]:
     symbol = ticker["symbol"]
     try:
-        candles_5m = _fetch_candles(symbol, "5m", 300, 300_000)
-        if len(candles_5m) < 289:
+        # 576 x 5m candles provide 48h: 24h for the rolling-low
+        # calculation plus the prior 24h in which the rebound event may have begun.
+        candles_5m = _fetch_candles(symbol, "5m", 576, 300_000)
+        if len(candles_5m) < 576:
             return {
                 **ticker, "state": "INSUFFICIENT_DATA",
-                "reason": "Not enough closed 5m candles for a complete 24h window.",
+                "reason": "Not enough closed 5m candles for 48h event history and a complete rolling 24h low.",
                 "rebound_sideways": None, "anomaly": None, "gateflow": None,
             }
 
         stage = analyze_rebound_sideways(
             candles_5m,
             price=ticker["last_price"],
+            as_of_ms=int(time.time() * 1000),
             min_rebound_pct=3.0,
         )
         result: dict[str, Any] = {
