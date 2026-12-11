@@ -203,6 +203,8 @@ def analyze_ari(candles: Iterable[dict[str, Any]], *,
     # Baselines are strictly prior-only: the candle being scored is never
     # included in its own reference distribution.
     vol_z = robust_zscore(volumes[:-1][-60:], volumes[-1])
+    abs_returns = [abs(value) for value in returns]
+    ret_abs_z = robust_zscore(abs_returns[:-1][-60:], abs_returns[-1])
     signed_ret_z = robust_zscore(returns[:-1][-60:], returns[-1])
 
     er = efficiency_ratio(returns[-12:])
@@ -265,7 +267,7 @@ def analyze_ari(candles: Iterable[dict[str, Any]], *,
     anomaly_flags = []
     if vol_z >= 3.0:
         anomaly_flags.append("VOLUME_SPIKE")
-    if ret_z >= 3.0:
+    if ret_abs_z >= 3.0:
         anomaly_flags.append("RETURN_SPIKE")
     if candle_range_pct >= max(1.5, 2.5 * (atr / last["close"] * 100.0)):
         anomaly_flags.append("EXTREME_CANDLE_RANGE")
