@@ -106,5 +106,47 @@ class AriApiTests(unittest.TestCase):
         self.assertEqual(response.status_code, 422)
 
 
+    def test_gateflow_endpoint_accepts_native_15m_fixture(self):
+        start = 1_800_000_000_000
+        candles = []
+        price = 130.0
+        for i in range(101):
+            if i < 98:
+                price *= 0.998
+            elif i == 98:
+                price *= 0.998
+            elif i == 99:
+                price *= 0.999
+            else:
+                price *= 1.005
+            candles.append({
+                "timestamp": start + i * 900_000,
+                "open": price, "high": price * 1.001,
+                "low": price * 0.999, "close": price,
+                "volume": 1000.0,
+                "taker_buy_volume": 400.0 if i == 98 else 900.0 if i == 100 else 800.0,
+                "quote_volume": 100_000.0,
+            })
+        response = self.client.post("/api/gateflow", json={
+            "candles": candles,
+            "now_ms": start + 101 * 900_000,
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.json()["detected"])
+        self.assertEqual(response.json()["timeframe"], "15m")
+
+    def test_gateflow_endpoint_rejects_missing_taker_data(self):
+        start = 1_800_000_000_000
+        candles = [{
+            "timestamp": start + i * 900_000,
+            "open": 100.0, "high": 101.0, "low": 99.0, "close": 100.0,
+            "volume": 1000.0,
+        } for i in range(101)]
+        response = self.client.post("/api/gateflow", json={
+            "candles": candles, "now_ms": start + 101 * 900_000,
+        })
+        self.assertEqual(response.status_code, 422)
+
+
 if __name__ == "__main__":
     unittest.main()
