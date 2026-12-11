@@ -44,7 +44,7 @@ Original formula semantics and timeframe assumptions must be retained in the imp
 
 | Method | Endpoint | Purpose |
 |---|---|---|
-| GET | `/api/health` | Service and engine health |\n| GET | `/api/market/scan?limit=20` | Automatic Binance Spot USDT market scanner (1-30 top quote-volume pairs) |
+| GET | `/api/health` | Service and engine health |\n| GET | `/api/market/scan?limit=20` | Automatic Binance Spot USDT market scanner (1-30 rebound-proximity candidates) |
 | POST | `/api/rebound` | Rolling 24h low rebound gate |
 | POST | `/api/sideways` | Rebound gate followed by 5m sideways confirmation |
 | POST | `/api/anomaly` | 5m CVD, taker-flow anomaly, absorption hypothesis, VWAP and RVOL (feature endpoint) |
@@ -62,7 +62,7 @@ POST endpoints accept JSON with a `candles` array. The rebound and sideways endp
 
 The anomaly endpoint requires at least 30 chronologically ordered closed 5m OHLCV candles with genuine `taker_buy_volume` (or `takerBuyBase`). Optional `quote_volume` (or `quoteVolume`) is used for quote-volume context; if absent, quote volume is estimated as base volume × close and marked by the engine's input convention. It does not infer native CVD from candle bodies.
 
-The research endpoints remain stateless and accept caller-supplied candles. The automatic dashboard scanner fetches public Binance Spot 24h tickers and native closed 5m/15m klines server-side; it scans the top 1-30 USDT pairs by 24h quote volume. It requires no API key and does not execute trades. The browser dashboard starts a scan on load and can refresh every 60 seconds.
+The research endpoints remain stateless and accept caller-supplied candles. The automatic dashboard scanner fetches public Binance Spot 24h tickers and native closed 5m/15m klines server-side. It ranks the eligible USDT spot universe by proximity to the 3% rebound threshold using ticker low-price data as a discovery hint, then recalculates the actual rolling low and event from native 5m candles. Ticker low-price is not accepted as the final rebound proof. It requires no API key and does not execute trades. The browser dashboard starts a scan on load and can refresh every 60 seconds.
 
 ## Important data rules
 
@@ -108,10 +108,17 @@ commit `0a247bbceb27921bc81423185e3c056edcc78b84`.
 
 The dashboard at `/` is an automatic scanner, not a manual candle-entry form.
 
-- `GET /api/market/scan?limit=20` retrieves Binance Spot 24h tickers, selects the top eligible USDT pairs by quote volume, and downloads closed native 5m klines.
-- The rebound/sideways engine runs for each pair. Only confirmed sideways pairs advance to CYT/WhaleGlass anomaly analysis and a separate native 15m GateFlow request.
+- `GET /api/market/scan?limit=20` retrieves the eligible Binance Spot USDT ticker universe, ranks symbols by proximity to a 3% rebound from the exchange 24h low, and downloads 576 closed native 5m candles per selected symbol (48h history).
+- The rebound/sideways engine identifies the latest closed rebound crossing in the most recent 24h. The sideways window and compression baseline are event-conditioned: post-rebound candles are tested, while the pre-event range is used only as the volatility baseline. Only confirmed sideways pairs advance to CYT/WhaleGlass anomaly analysis and a separate native 15m GateFlow request.
 - The dashboard displays market change, quote volume, rebound distance, sideways state, anomaly classification, GateFlow tier and raw per-symbol evidence.
 - The UI performs a scan immediately on load and refreshes every 60 seconds while Auto refresh is enabled.
-- The default universe is the top 20 pairs; the dashboard can request 10 or 30. This is a liquidity-ranked scan universe, not every listed token.
+- The default scan limit is 20 symbols; the dashboard can request 10 or 30. Symbols are selected from the eligible USDT spot ticker universe by distance to the 3% rebound threshold, with 24h quote volume as a tie-breaker. The scan remains bounded and does not download candles for every listed pair.
 - Market data is public Binance Spot REST data. API availability, rate limits, network latency and Vercel function duration can affect scan completion. No API key, account connection, user data storage or order execution is used.
 - Only completed candles are analyzed. The current open candle is discarded; GateFlow is requested only after 5m sideways confirmation.
+
+
+## Event anchoring update
+
+The 5m candle interval is a **measurement resolution**, not a 5-minute trading horizon. A closed candle must first confirm the 3% rebound crossing. Only candles after that event are eligible for the sideways measurements. The scanner requests 48h of closed 5m history so it can reconstruct the rolling 24h low and locate a rebound event that began earlier than the most recent hour. The range-compression baseline is taken from the pre-event window so the post-rebound consolidation cannot contaminate its own reference distribution.
+
+This update does not add persistent event storage, future outcome tracking, a calibrated behavior classifier, backtesting, or TP/SL execution. Those remain separate implementation stages.
