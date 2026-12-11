@@ -79,6 +79,28 @@ class AriApiTests(unittest.TestCase):
         self.assertIn("15m", body["cvd"]["imbalance"])
         self.assertTrue(body["taker_flow"]["is_outlier"])
 
+
+    def test_ordered_scan_skips_anomaly_before_rebound_gate(self):
+        start = 1_800_000_000_000
+        candles = []
+        for i in range(289):
+            close = 100.5 + (0.15 if i % 2 else -0.15)
+            candles.append({
+                "timestamp": start + i * 300_000,
+                "open": close, "high": close + 0.2, "low": close - 0.2,
+                "close": close, "volume": 100.0, "taker_buy_volume": 52.0,
+                "quote_volume": 10_000.0,
+            })
+        response = self.client.post("/api/scan", json={
+            "candles": candles,
+            "as_of_ms": start + 86_400_000,
+        })
+        self.assertEqual(response.status_code, 200)
+        body = response.json()
+        self.assertEqual(body["state"], "WAITING_FOR_REBOUND")
+        self.assertTrue(body["anomaly_skipped"])
+        self.assertIsNone(body["anomaly"])
+
     def test_analyze_rejects_missing_candles(self):
         response = self.client.post("/api/analyze", json={})
         self.assertEqual(response.status_code, 422)
