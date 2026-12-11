@@ -78,16 +78,13 @@ class AriEngineTests(unittest.TestCase):
         start = 1_800_000_000_000
         candles = []
         previous = 101.0
-        for i in range(289):
-            if i < 260:
+        for i in range(576):
+            if i < 520:
                 close = 101.0 + 0.55 * math.sin(i * 0.55)
                 wick = 0.35
-            elif i < 265:
-                close = 101.0 + (i - 260) * 0.6
+            elif i < 525:
+                close = 101.0 + (i - 520) * 0.8
                 wick = 0.25
-            elif i < 277:
-                close = 104.0
-                wick = 0.08
             else:
                 close = 104.0 + (0.02 if i % 2 else -0.02)
                 wick = 0.03
