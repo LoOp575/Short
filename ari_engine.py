@@ -128,6 +128,61 @@ def candidate_from_24h_low(price: float, low_24h: float, min_rebound_pct: float 
             "min_rebound_pct": min_rebound_pct, "max_rebound_pct": max_rebound_pct}
 
 
+def candidate_from_rolling_24h(candles: Iterable[dict[str, Any]], *,
+                               price: float | None = None,
+                               as_of_ms: int | None = None,
+                               min_rebound_pct: float = 3.0) -> dict[str, Any]:
+    """Calculate rebound from the low of timestamped candles in the prior 24h.
+
+    Timestamps must be Unix milliseconds and candle rows must be chronological.
+    Candles after as_of_ms are excluded to prevent look-ahead.
+    """
+    raw_rows = list(candles)
+    if not raw_rows:
+        raise ValueError("candles must not be empty")
+
+    parsed: list[tuple[int, float]] = []
+    for index, raw in enumerate(raw_rows):
+        if not isinstance(raw, dict):
+            raise ValueError(f"candle {index} must be an object")
+        ts = raw.get("timestamp", raw.get("open_time", raw.get("time")))
+        try:
+            ts = int(ts)
+            low = float(raw["low"])
+        except (TypeError, ValueError, KeyError):
+            raise ValueError(f"candle {index} requires timestamp (Unix ms) and low")
+        if ts <= 0 or not isfinite(low) or low <= 0:
+            raise ValueError(f"candle {index} has invalid timestamp or low")
+        if parsed and ts <= parsed[-1][0]:
+            raise ValueError("candles must have strictly increasing timestamps")
+        parsed.append((ts, low))
+
+    end_ms = int(as_of_ms) if as_of_ms is not None else parsed[-1][0]
+    if end_ms <= 0:
+        raise ValueError("as_of_ms must be a positive Unix-millisecond timestamp")
+    start_ms = end_ms - 86_400_000
+    window = [(ts, low) for ts, low in parsed if start_ms <= ts <= end_ms]
+    if not window:
+        raise ValueError("no candles found in the requested 24h window")
+
+    latest_price = _num(price, 0.0) if price is not None else None
+    if latest_price is None:
+        latest_price = _num(raw_rows[-1].get("close"), 0.0)
+    if latest_price <= 0:
+        raise ValueError("price must be positive")
+
+    low_24h = min(low for _, low in window)
+    result = candidate_from_24h_low(latest_price, low_24h, min_rebound_pct)
+    result.update({
+        "low_24h": low_24h,
+        "window_start_ms": start_ms,
+        "as_of_ms": end_ms,
+        "candles_in_window": len(window),
+        "lookahead_excluded": True,
+    })
+    return result
+
+
 def analyze_ari(candles: Iterable[dict[str, Any]], *,
                 min_candles: int = 30,
                 squeeze_range_pct: float = 0.65) -> dict[str, Any]:
@@ -145,9 +200,10 @@ def analyze_ari(candles: Iterable[dict[str, Any]], *,
         baseline = rows[-min(len(rows), 30):-1]
 
     volumes = [r["volume"] for r in rows]
-    vol_z = robust_zscore(volumes[-min(len(volumes), 60):])
-    ret_abs = [abs(x) for x in returns]
-    ret_z = robust_zscore(ret_abs[-min(len(ret_abs), 60):])
+    # Baselines are strictly prior-only: the candle being scored is never
+    # included in its own reference distribution.
+    vol_z = robust_zscore(volumes[:-1][-60:], volumes[-1])
+    signed_ret_z = robust_zscore(returns[:-1][-60:], returns[-1])
 
     er = efficiency_ratio(returns[-12:])
     vr = variance_ratio(returns[-24:], q=4)
@@ -177,7 +233,7 @@ def analyze_ari(candles: Iterable[dict[str, Any]], *,
     lower_high = recent_high < prior_high
     lower_low = recent_low < prior_low
     bearish_structure = structure_break or (lower_high and lower_low)
-    downside_impulse = returns[-1] < 0 and ret_z < -1.5
+    downside_impulse = returns[-1] < 0 and signed_ret_z <= -1.5
     bearish_flow = flow < -0.15
     rejection = upper_wick_ratio > 0.48 and last["close"] < last["open"]
 
@@ -240,7 +296,7 @@ def analyze_ari(candles: Iterable[dict[str, Any]], *,
             "efficiency_ratio": round(er, 4),
             "variance_ratio_q4": round(vr, 4),
             "relative_volume_robust_z": round(vol_z, 4),
-            "absolute_return_robust_z": round(ret_z, 4),
+            "signed_return_robust_z": round(signed_ret_z, 4),
             "taker_flow_imbalance": round(flow, 4),
             "vwap": round(vwap, 10),
             "vwap_gap_pct": round(vwap_gap_pct, 4),
