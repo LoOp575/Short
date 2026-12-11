@@ -100,7 +100,7 @@ class AriEngineTests(unittest.TestCase):
             previous = close
         result = analyze_rebound_sideways(candles, as_of_ms=start + 575 * 300_000 + 299_999)
         self.assertTrue(result["rebound"]["passed"])
-        self.assertEqual(result["state"], "SIDEWAYS_CONFIRMED")
+        self.assertEqual(result["state"], "SIDEWAYS_CONFIRMED", msg=str(result))
         self.assertFalse(result["sideways"]["multi_scale_1m_used"])
 
 
