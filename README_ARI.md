@@ -47,7 +47,8 @@ Original formula semantics and timeframe assumptions must be retained in the imp
 | GET | `/api/health` | Service and engine health |
 | POST | `/api/rebound` | Rolling 24h low rebound gate |
 | POST | `/api/sideways` | Rebound gate followed by 5m sideways confirmation |
-| POST | `/api/anomaly` | 5m CVD, taker-flow anomaly, absorption hypothesis, VWAP and RVOL |
+| POST | `/api/anomaly` | 5m CVD, taker-flow anomaly, absorption hypothesis, VWAP and RVOL (feature endpoint) |
+| POST | `/api/scan` | Ordered pipeline: rebound -> sideways -> anomaly only after sideways confirmation |
 | POST | `/api/analyze` | Legacy supporting classifier |
 
 POST endpoints accept JSON with a `candles` array. The rebound and sideways endpoints require timestamped 5m candles in Unix milliseconds, strictly chronological, with full 24h coverage and no missing 5m interval. `/api/sideways` returns `WAITING_FOR_REBOUND`, `REBOUND_ACTIVE`, or `SIDEWAYS_CONFIRMED`.
