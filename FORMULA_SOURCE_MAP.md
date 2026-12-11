@@ -18,7 +18,7 @@ Do not revert to the earlier generic-only regime classifier as the product strat
 | Sideways confirmation | Short ARI | range compression, ATR, support/structure, VWAP | Avoid false sideways labels | Prototype features exist; correctness work required |
 | Flow anomaly | WhaleGlass `src/lib/market/flow.ts` | (Δ=2TB-V), dominance (=|\Delta|/V) | Abnormal aggressive buy/sell pressure | Source audited; adapt baseline/window |
 | Absorption | CYT `backend/fp_live.py` | expected move, progress, absorption | Detect flow with weak price progress | Implemented as 5m-only adaptation of CYT 15m guard; statistical hypothesis, not proof |
-| Special reclaim | WhaleGlass `src/lib/market/gateflow.ts` | sell spike + MFI context + later reclaim | Possible seller exhaustion / buy absorption | Specialized pattern only; confirm timeframe semantics |
+| Special reclaim | WhaleGlass `src/lib/market/gateflow.ts` | sell spike + MFI(14) + later reclaim | Possible seller exhaustion / buy absorption | Implemented in `ari_gateflow.py` on native contiguous 15m candles; no 5m resampling |
 | Corroboration | CYT `backend/fokker_planck_v2.py` | flow / absorption guard | Secondary evidence | Exact function-level audit still required |
 | Rebound context | CYT `backend/screening_v2.py` | RVOL, VWAP distance | Contextual rebound quality | VWAP-20 and quote-RVOL-20 context implemented; daily QDR/SDR/P_ACC deliberately not copied to 5m |
 | Later risk overlay | GT | liquidity pressure, liquidation magnet, adjusted drift / GBM, EV | Liquidity/liquidation context | README formulas only; source implementation and inputs not verified |
@@ -41,4 +41,4 @@ Do not revert to the earlier generic-only regime classifier as the product strat
 2. Pin source commit hashes and record formula parity fixtures.
 3. Fix Short prototype defects and implement timestamp-aware rolling low.
 4. Build the sideways gate and anomaly features as separate tested modules.
-5. Run scenario, no-look-ahead, historical and walk-forward evaluations.
+5. Run scenario, no-look-ahead, historical and walk-forward evaluations.\n6. Validate GateFlow precision/recall on genuine 15m exchange history; source simulation metrics are not assumed to transfer to Short.
