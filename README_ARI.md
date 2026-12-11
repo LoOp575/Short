@@ -29,12 +29,35 @@ A +3% rebound is a **candidate event**, not an entry signal. Absorption is a hyp
 
 Original formula semantics and timeframe assumptions must be retained in the implementation notes. Thresholds from other repos are starting references, not automatically validated 5m thresholds. Do not sum raw scores from different engines.
 
-## Current files
+## Implemented foundation (incremental)
 
-- `ari_engine.py`: existing pure-Python prototype; not yet the complete ARI-SAI v2 pipeline.
-- `test_ari_engine.py`: existing standard-library tests; must be run and expanded.
+- `ari_engine.py`: pure-Python engine with timestamp-aware 24h rebound gate, full-window coverage checks, prior-only robust baselines and rebound-conditioned 5m sideways detector.
+- `index.py`: FastAPI entrypoint for Vercel.
+- `test_ari_engine.py` and `test_api.py`: engine and HTTP integration tests.
+- `.github/workflows/ari-tests.yml`: runs the test suite on pushes and pull requests to `main`.
+- `requirements.txt`, `.python-version`, `vercel.json`: Vercel Python deployment configuration.
 - `ARI_BLUEPRINT.md`: authoritative strategy, formula mapping, data contract and implementation stages.
-- `TEST_PLAN_ARI.md`: test and acceptance plan.
+- `TEST_PLAN_ARI.md`: staged test and acceptance plan.
+
+### API endpoints
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| GET | `/api/health` | Service and engine health |
+| POST | `/api/rebound` | Rolling 24h low rebound gate |
+| POST | `/api/sideways` | Rebound gate followed by 5m sideways confirmation |
+| POST | `/api/analyze` | Legacy supporting classifier |
+
+POST endpoints accept JSON with a `candles` array. The rebound and sideways endpoints require timestamped 5m candles in Unix milliseconds, strictly chronological, with full 24h coverage and no missing 5m interval. `/api/sideways` returns `WAITING_FOR_REBOUND`, `REBOUND_ACTIVE`, or `SIDEWAYS_CONFIRMED`.
+
+### Sideways reference thresholds
+
+- ER(12) <= 0.20.
+- 5m-only VR(q=4) <= 0.86, provisional reference.
+- Latest 12-bar range / median prior 12-bar range <= 0.80.
+- The 1m leg of CYT multi-scale VR is not fabricated or used in this stage. These thresholds still require event-conditioned historical calibration.
+
+The API is stateless and does not fetch exchange data or execute trades. Callers supply candle data.
 
 ## Important data rules
 
@@ -52,4 +75,4 @@ Original formula semantics and timeframe assumptions must be retained in the imp
 python -m unittest -v
 ```
 
-The command is a test instruction, **not a statement that tests have passed**. The current prototype still has known correctness gaps listed in `ARI_BLUEPRINT.md`. Implementation and test gates must be completed before merge to `main`, scanner integration or live use.
+The current CI suite contains 17 engine and HTTP integration tests. The latest run passed. This validates deterministic unit and API behavior, not live market-data quality, strategy profitability, or calibrated signal accuracy. An external HTTP smoke check against the deployed Vercel URL remains a separate operational check. Anomaly detection, historical backtesting and walk-forward validation are still pending.
