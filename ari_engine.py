@@ -332,9 +332,9 @@ def analyze_rebound_sideways(candles: Iterable[dict[str, Any]], *,
         max(recent[-1]["close"], EPS) * 100.0
     )
 
-    # Compare the latest 12-bar range only with earlier, non-overlapping-in-time
-    # history. The current 12 bars never enter the baseline.
-    history = rows[-72:-12]
+    # Compare post-rebound consolidation with the pre-event volatility regime.
+    # Neither post-trigger candles nor the current range enter this baseline.
+    history = rows[max(0, event_index - 72):event_index]
     baseline_ranges = []
     for offset in range(max(0, len(history) - 11)):
         sample = history[offset:offset + 12]
