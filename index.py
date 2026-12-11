@@ -87,6 +87,42 @@ def anomaly(payload: dict[str, Any]) -> dict[str, Any]:
     except (TypeError, ValueError) as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
+
+@app.post("/api/scan")
+def scan(payload: dict[str, Any]) -> dict[str, Any]:
+    """Run the strategy in order: rebound -> sideways -> anomaly."""
+    candles = payload.get("candles")
+    if not isinstance(candles, list) or not candles:
+        raise HTTPException(status_code=422, detail="'candles' must be a non-empty array")
+    if len(candles) > 2000:
+        raise HTTPException(status_code=413, detail="maximum 2000 candles per request")
+    try:
+        stage = analyze_rebound_sideways(
+            candles,
+            price=payload.get("price"),
+            as_of_ms=payload.get("as_of_ms"),
+            min_rebound_pct=float(payload.get("min_rebound_pct", 3.0)),
+            er_threshold=float(payload.get("er_threshold", 0.20)),
+            vr_threshold=float(payload.get("vr_threshold", 0.86)),
+            compression_threshold=float(payload.get("compression_threshold", 0.80)),
+        )
+        if stage.get("state") != "SIDEWAYS_CONFIRMED":
+            return {
+                "state": stage.get("state", "UNRESOLVED"),
+                "rebound_sideways": stage,
+                "anomaly": None,
+                "anomaly_skipped": True,
+                "reason": "Anomaly scan only runs after rebound and sideways confirmation.",
+            }
+        return {
+            "state": "SIDEWAYS_WITH_ANOMALY_ANALYSIS",
+            "rebound_sideways": stage,
+            "anomaly": analyze_anomalies(candles),
+            "anomaly_skipped": False,
+        }
+    except (TypeError, ValueError) as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
 @app.post("/api/analyze")
 def analyze(payload: dict[str, Any]) -> dict[str, Any]:
     candles = payload.get("candles")
