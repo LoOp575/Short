@@ -79,7 +79,6 @@ def market_universe(limit: int = 20) -> list[dict[str, Any]]:
     # Exact qualification is recalculated from native 5m candles by the engine.
     eligible.sort(
         key=lambda row: (
-            0 if row["ticker_rebound_from_24h_low_pct"] >= 3.0 else 1,
             abs(row["ticker_rebound_from_24h_low_pct"] - 3.0),
             -row["quote_volume_24h"],
         )
