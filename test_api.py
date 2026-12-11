@@ -1,0 +1,48 @@
+import unittest
+from fastapi.testclient import TestClient
+
+from index import app
+
+
+class AriApiTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.client = TestClient(app)
+
+    def test_health_endpoint(self):
+        response = self.client.get("/api/health")
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.json()["ok"])
+        self.assertFalse(response.json()["trading_enabled"])
+
+    def test_rebound_endpoint(self):
+        start = 1_800_000_000_000
+        candles = [
+            {"timestamp": start, "low": 100.0, "close": 101.0},
+            {"timestamp": start + 60_000, "low": 102.0, "close": 103.0},
+        ]
+        response = self.client.post("/api/rebound", json={
+            "candles": candles,
+            "price": 103.0,
+            "as_of_ms": start + 60_000,
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.json()["passed"])
+        self.assertAlmostEqual(response.json()["low_24h"], 100.0)
+
+    def test_rebound_rejects_unsorted_candles(self):
+        response = self.client.post("/api/rebound", json={
+            "candles": [
+                {"timestamp": 2000, "low": 100.0},
+                {"timestamp": 1000, "low": 99.0},
+            ]
+        })
+        self.assertEqual(response.status_code, 422)
+
+    def test_analyze_rejects_missing_candles(self):
+        response = self.client.post("/api/analyze", json={})
+        self.assertEqual(response.status_code, 422)
+
+
+if __name__ == "__main__":
+    unittest.main()
