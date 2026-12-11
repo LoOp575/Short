@@ -1,51 +1,55 @@
-# Short: ARI (Anomaly & Reversal Intelligence)
+# Short: ARI-SAI v2 (Rebound -> Sideways -> Anomaly Intelligence)
 
-ARI is a standalone, deterministic research tool for the strategy:
+ARI-SAI v2 is an event-driven crypto market research engine. Its primary job is **not** to issue a generic buy/sell label. It finds a rebound from the rolling 24-hour low, waits for possible sideways consolidation, and then searches inside that consolidation for abnormal market behavior.
 
-1. Identify a coin whose current price has rebounded at least 3% from its rolling 24-hour low.
-2. Analyze its subsequent 5-minute candles.
-3. Classify the current regime as `CONTINUE`, `SIDEWAYS`, `REVERSAL`, or `MIXED`.
-4. Surface abnormal volume/return/range events and the evidence behind the classification.
+## Authoritative strategy flow
 
-## Files
+1. Detect price at least **3% above its rolling 24-hour low**:
+   `rebound_pct = (price / rolling_24h_low_asof - 1) * 100`.
+2. Create one event at the first qualifying timestamp.
+3. Detect whether the post-rebound price forms a genuine sideways range using Efficiency Ratio (ER), Variance Ratio (VR), range/ATR compression and market structure.
+4. Scan the sideways range for abnormal volume, taker pressure, multi-scale CVD, absorption hypotheses, VWAP behavior and sell-spike/reclaim patterns.
+5. Interpret evidence as one of:
+   `HEALTHY_SIDEWAYS`, `ACCUMULATION`, `DISTRIBUTION`, `ABNORMAL_VOLUME`, `SELL_ABSORPTION`, `BUY_ABSORPTION`, `BREAKOUT_CONFIRMED`, `REVERSAL_CONFIRMED`, or `UNRESOLVED`.
+6. Track subsequent outcomes and evaluate chronologically with fees, spread and slippage.
 
-- `ari_engine.py`: pure Python engine; no network calls, API keys, database, or order execution.
-- `test_ari_engine.py`: standard-library unit tests.
+A +3% rebound is a **candidate event**, not an entry signal. Absorption is a hypothesis, not proof of hidden orders. No live order execution is part of this research stage.
 
-## Input
+## Formula sources from our repositories
 
-Candles must be chronological (oldest first). Each candle is a mapping with:
+| Repository / file | Role |
+|---|---|
+| [CYT fp_live.py](https://github.com/LoOp575/cyt/blob/HEAD/backend/fp_live.py) | ER, multi-scale VR, multi-scale CVD and passive-absorption estimate |
+| [CYT fokker_planck_v2.py](https://github.com/LoOp575/cyt/blob/HEAD/backend/fokker_planck_v2.py) | Secondary flow/absorption corroboration, pending exact function audit |
+| [CYT screening_v2.py](https://github.com/LoOp575/cyt/blob/HEAD/backend/screening_v2.py) | Organic volume growth, acceleration, taker-buy share, flow stability, RVOL and VWAP context |
+| [WhaleGlass flow.ts](https://github.com/LoOp575/whaleglass/blob/HEAD/src/lib/market/flow.ts) | Taker delta, dominance and abnormal aggressive-flow signature |
+| [WhaleGlass gateflow.ts](https://github.com/LoOp575/whaleglass/blob/HEAD/src/lib/market/gateflow.ts) | Specialized sell-spike/reclaim signature |
+| [GT](https://github.com/LoOp575/gt) | Optional later liquidity / liquidation-risk overlay; README formulas are not treated as verified implementation |
+| [Quant](https://github.com/LoOp575/Quant) | Backtest comparison, evaluation and walk-forward orchestration, not a duplicate signal source |
 
-- Required: `open`, `high`, `low`, `close`, `volume`
-- Optional: `taker_buy_volume` (base-asset quantity bought by takers)
+Original formula semantics and timeframe assumptions must be retained in the implementation notes. Thresholds from other repos are starting references, not automatically validated 5m thresholds. Do not sum raw scores from different engines.
 
-Use real exchange candles. Do not synthesize 1m candles from 5m candles for live reversal confirmation. If taker-buy volume is absent, ARI uses candle-body pressure as a weaker proxy and labels the same output field; callers should track data quality.
+## Current files
 
-## Example
+- `ari_engine.py`: existing pure-Python prototype; not yet the complete ARI-SAI v2 pipeline.
+- `test_ari_engine.py`: existing standard-library tests; must be run and expanded.
+- `ARI_BLUEPRINT.md`: authoritative strategy, formula mapping, data contract and implementation stages.
+- `TEST_PLAN_ARI.md`: test and acceptance plan.
 
-```python
-from ari_engine import candidate_from_24h_low, analyze_ari
+## Important data rules
 
-gate = candidate_from_24h_low(price=1.03, low_24h=1.00, min_rebound_pct=3.0)
-if gate["passed"]:
-    result = analyze_ari(candles_5m)
-    print(gate)
-    print(result)
-```
+- Use timestamp-aware rolling 24h low, with no future data.
+- For a complete 5m series, 24h is 288 candles, but missing intervals must be detected rather than silently ignored.
+- Prefer genuine exchange taker-buy volume and trade-side data.
+- If using candle-body pressure, label it as a proxy, never native CVD.
+- Do not fabricate 1m candles from 5m candles.
+- Anomaly baselines must exclude the current observation.
+- Only closed candles are used for confirmed event states unless a feature explicitly supports partial-candle streaming.
 
-## Metrics
-
-- Robust Z-score (median/MAD): abnormal volume and absolute return.
-- Kaufman Efficiency Ratio: directional efficiency vs. choppy movement.
-- Variance Ratio (q=4): persistence vs. mean-reverting/choppy behavior.
-- VWAP distance and ATR: location and volatility context.
-- Taker-flow imbalance: buying/selling pressure when exchange-side volume exists.
-- Recent structure and wick rejection: reversal evidence.
-
-The component scores are heuristic rankings, **not calibrated probabilities**. Thresholds are initial research defaults and must be walk-forward tested per venue, asset universe, fees, spread, and slippage before being used for decisions. ARI does not generate or execute TP/SL orders.
-
-## Run tests
+## Run the current tests
 
 ```bash
 python -m unittest -v
 ```
+
+The command is a test instruction, **not a statement that tests have passed**. The current prototype still has known correctness gaps listed in `ARI_BLUEPRINT.md`. Implementation and test gates must be completed before merge to `main`, scanner integration or live use.
