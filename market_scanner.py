@@ -59,18 +59,31 @@ def market_universe(limit: int = 20) -> list[dict[str, Any]]:
         try:
             quote_volume = float(item.get("quoteVolume", 0))
             last_price = float(item.get("lastPrice", 0))
+            low_price = float(item.get("lowPrice", last_price))
             change_pct = float(item.get("priceChangePercent", 0))
         except (TypeError, ValueError):
             continue
-        if quote_volume <= 0 or last_price <= 0:
+        if quote_volume <= 0 or last_price <= 0 or low_price <= 0:
             continue
+        ticker_rebound = (last_price / low_price - 1.0) * 100.0
         eligible.append({
             "symbol": symbol,
             "last_price": last_price,
+            "low_price_24h_ticker": low_price,
+            "ticker_rebound_from_24h_low_pct": round(ticker_rebound, 4),
             "change_24h_pct": change_pct,
             "quote_volume_24h": quote_volume,
         })
-    eligible.sort(key=lambda row: row["quote_volume_24h"], reverse=True)
+    # Discover across the eligible USDT universe, not only the largest coins.
+    # Prioritize pairs at/above the 3% rebound trigger, then pairs approaching it.
+    # Exact qualification is recalculated from native 5m candles by the engine.
+    eligible.sort(
+        key=lambda row: (
+            0 if row["ticker_rebound_from_24h_low_pct"] >= 3.0 else 1,
+            abs(row["ticker_rebound_from_24h_low_pct"] - 3.0),
+            -row["quote_volume_24h"],
+        )
+    )
     return eligible[:max(1, min(int(limit), 100))]
 
 
