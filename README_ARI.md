@@ -81,3 +81,24 @@ python -m unittest -v
 ```
 
 The CI suite now includes engine and HTTP integration tests for rebound, sideways and anomaly features. The latest CI run must be checked against the newest `main` commit before claiming a passing count. These tests validate deterministic behavior, not live market-data quality, strategy profitability, or calibrated signal accuracy. External HTTP smoke checks and historical/walk-forward validation remain separate acceptance gates.
+
+
+## GateFlow 15m confirmation
+
+The WhaleGlass GateFlow port is implemented separately in `ari_gateflow.py`.
+It accepts **native, contiguous, closed 15m candles** and requires genuine
+taker-buy base volume. It does not resample the 5m ARI stream or infer taker
+flow from candle direction.
+
+- `POST /api/gateflow`: standalone deterministic GateFlow evaluation.
+- `POST /api/scan`: after the 5m rebound/sideways gate passes, optionally
+  evaluates GateFlow when a separate `candles_15m` array is supplied.
+- Optional `onboard_ts_ms` activates the 10-day listing-age guard.
+- Optional `vol24_usd` supplies authoritative 24h quote volume; otherwise
+  the engine uses the source-compatible sum of the latest 96 15m quote volumes
+  through the sell-spike candle.
+- No signal is emitted when history, taker data, or required conditions are
+  missing. This is research output only; no market-data fetching or trading.
+
+Source snapshot: WhaleGlass `src/lib/market/gateflow.ts`,
+commit `ece8256b3377b3f045cf3b156a66326fb1d5171f`.
