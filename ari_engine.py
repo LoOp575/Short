@@ -149,7 +149,7 @@ def candidate_from_rolling_24h(candles: Iterable[dict[str, Any]], *,
     for index, raw in enumerate(raw_rows):
         if not isinstance(raw, dict):
             raise ValueError(f"candle {index} must be an object")
-        ts = raw.get("timestamp", raw.get("open_time", raw.get("time")))
+        ts = raw.get("close_time", raw.get("timestamp", raw.get("open_time", raw.get("time"))))
         try:
             ts = int(ts)
             low = float(raw["low"])
