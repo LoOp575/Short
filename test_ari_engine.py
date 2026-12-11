@@ -1,4 +1,5 @@
 from ari_anomaly import analyze_anomalies
+from ari_gateflow import detect_gateflow
 import unittest
 
 from ari_engine import analyze_ari, candidate_from_24h_low, candidate_from_rolling_24h, analyze_rebound_sideways, efficiency_ratio, robust_zscore
@@ -180,6 +181,70 @@ class AriEngineTests(unittest.TestCase):
         self.assertIn(result["state"], {"CONTINUE", "SIDEWAYS", "REVERSAL", "MIXED"})
         self.assertIn("scores", result)
         self.assertIn("metrics", result)
+
+
+class GateFlowTests(unittest.TestCase):
+    @staticmethod
+    def fixture():
+        start = 1_800_000_000_000
+        candles = []
+        price = 130.0
+        for i in range(101):
+            if i < 98:
+                price *= 0.998
+            elif i == 98:
+                price *= 0.998
+            elif i == 99:
+                price *= 0.999
+            else:
+                price *= 1.005
+            candles.append({
+                "timestamp": start + i * 900_000,
+                "open": price,
+                "high": price * 1.001,
+                "low": price * 0.999,
+                "close": price,
+                "volume": 1000.0,
+                "taker_buy_volume": 400.0 if i == 98 else 900.0 if i == 100 else 800.0,
+                "quote_volume": 100_000.0,
+            })
+        return candles, start + 101 * 900_000
+
+    def test_gateflow_detects_native_15m_sell_spike_and_reclaim(self):
+        candles, now = self.fixture()
+        result = detect_gateflow(candles, now_ms=now)
+        self.assertTrue(result["detected"])
+        self.assertEqual(result["timeframe"], "15m")
+        self.assertEqual(result["pattern"], "SELL_SPIKE_RECLAIM")
+        self.assertEqual(result["lag_candles"], 2)
+        self.assertGreaterEqual(result["sell_multiple"], 3.0)
+        self.assertLess(result["mfi14"], 30.0)
+        self.assertLessEqual(result["rise_from_spike_pct"], 1.0)
+        self.assertEqual(result["source"]["commit"], "ece8256b3377b3f045cf3b156a66326fb1d5171f")
+
+    def test_gateflow_rejects_too_young_listing_when_listing_time_supplied(self):
+        candles, now = self.fixture()
+        onboard = candles[98]["timestamp"] - 9 * 24 * 60 * 60 * 1000
+        result = detect_gateflow(candles, now_ms=now, onboard_ts_ms=onboard)
+        self.assertFalse(result["detected"])
+
+    def test_gateflow_requires_real_taker_buy_data(self):
+        candles, now = self.fixture()
+        del candles[20]["taker_buy_volume"]
+        with self.assertRaises(ValueError):
+            detect_gateflow(candles, now_ms=now)
+
+    def test_gateflow_rejects_non_15m_candle_spacing(self):
+        candles, now = self.fixture()
+        candles[50]["timestamp"] += 60_000
+        with self.assertRaises(ValueError):
+            detect_gateflow(candles, now_ms=now)
+
+    def test_gateflow_does_not_use_unclosed_candles(self):
+        candles, now = self.fixture()
+        result = detect_gateflow(candles, now_ms=now - 1)
+        self.assertEqual(result["status"], "INSUFFICIENT_DATA")
+        self.assertFalse(result["detected"])
 
 
 if __name__ == "__main__":
