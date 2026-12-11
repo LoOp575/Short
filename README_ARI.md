@@ -32,6 +32,7 @@ Original formula semantics and timeframe assumptions must be retained in the imp
 ## Implemented foundation (incremental)
 
 - `ari_engine.py`: pure-Python engine with timestamp-aware 24h rebound gate, full-window coverage checks, prior-only robust baselines and rebound-conditioned 5m sideways detector.
+- `ari_anomaly.py`: CYT/WhaleGlass-sourced 5m anomaly engine for CVD, taker-flow outliers, possible absorption, VWAP and RVOL.
 - `index.py`: FastAPI entrypoint for Vercel.
 - `test_ari_engine.py` and `test_api.py`: engine and HTTP integration tests.
 - `.github/workflows/ari-tests.yml`: runs the test suite on pushes and pull requests to `main`.
@@ -46,6 +47,7 @@ Original formula semantics and timeframe assumptions must be retained in the imp
 | GET | `/api/health` | Service and engine health |
 | POST | `/api/rebound` | Rolling 24h low rebound gate |
 | POST | `/api/sideways` | Rebound gate followed by 5m sideways confirmation |
+| POST | `/api/anomaly` | 5m CVD, taker-flow anomaly, absorption hypothesis, VWAP and RVOL |
 | POST | `/api/analyze` | Legacy supporting classifier |
 
 POST endpoints accept JSON with a `candles` array. The rebound and sideways endpoints require timestamped 5m candles in Unix milliseconds, strictly chronological, with full 24h coverage and no missing 5m interval. `/api/sideways` returns `WAITING_FOR_REBOUND`, `REBOUND_ACTIVE`, or `SIDEWAYS_CONFIRMED`.
@@ -56,6 +58,8 @@ POST endpoints accept JSON with a `candles` array. The rebound and sideways endp
 - 5m-only VR(q=4) <= 0.86, provisional reference.
 - Latest 12-bar range / median prior 12-bar range <= 0.80.
 - The 1m leg of CYT multi-scale VR is not fabricated or used in this stage. These thresholds still require event-conditioned historical calibration.
+
+The anomaly endpoint requires at least 30 chronologically ordered closed 5m OHLCV candles with genuine `taker_buy_volume` (or `takerBuyBase`). Optional `quote_volume` (or `quoteVolume`) is used for quote-volume context; if absent, quote volume is estimated as base volume × close and marked by the engine's input convention. It does not infer native CVD from candle bodies.
 
 The API is stateless and does not fetch exchange data or execute trades. Callers supply candle data.
 
@@ -75,4 +79,4 @@ The API is stateless and does not fetch exchange data or execute trades. Callers
 python -m unittest -v
 ```
 
-The current CI suite contains 17 engine and HTTP integration tests. The latest run passed. This validates deterministic unit and API behavior, not live market-data quality, strategy profitability, or calibrated signal accuracy. An external HTTP smoke check against the deployed Vercel URL remains a separate operational check. Anomaly detection, historical backtesting and walk-forward validation are still pending.
+The CI suite now includes engine and HTTP integration tests for rebound, sideways and anomaly features. The latest CI run must be checked against the newest `main` commit before claiming a passing count. These tests validate deterministic behavior, not live market-data quality, strategy profitability, or calibrated signal accuracy. External HTTP smoke checks and historical/walk-forward validation remain separate acceptance gates.
