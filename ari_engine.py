@@ -271,8 +271,13 @@ def analyze_rebound_sideways(candles: Iterable[dict[str, Any]], *,
         prior_window = [item for stamp, item in timed_rows[:i] if prior_start < stamp <= prior_ts]
         if not window or not prior_window:
             continue
-        first_ts = timed_rows[next(j for j, (stamp, _) in enumerate(timed_rows[:i + 1]) if stamp == window_start or stamp > window_start)][0]
-        if first_ts - window_start > interval_ms + 1_000:
+        window_stamps = [stamp for stamp, item in timed_rows[:i + 1] if window_start < stamp <= ts]
+        prior_stamps = [stamp for stamp, item in timed_rows[:i] if prior_start < stamp <= prior_ts]
+        if len(window_stamps) != 288 or len(prior_stamps) != 288:
+            continue
+        if any(b - a != interval_ms for a, b in zip(window_stamps, window_stamps[1:])):
+            continue
+        if any(b - a != interval_ms for a, b in zip(prior_stamps, prior_stamps[1:])):
             continue
         rolling_low = min(float(item["low"]) for item in window)
         prior_low = min(float(item["low"]) for item in prior_window)
