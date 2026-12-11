@@ -220,7 +220,7 @@ class GateFlowTests(unittest.TestCase):
         self.assertGreaterEqual(result["sell_multiple"], 3.0)
         self.assertLess(result["mfi14"], 30.0)
         self.assertLessEqual(result["rise_from_spike_pct"], 1.0)
-        self.assertEqual(result["source"]["commit"], "ece8256b3377b3f045cf3b156a66326fb1d5171f")
+        self.assertEqual(result["source"]["commit"], "0a247bbceb27921bc81423185e3c056edcc78b84")
 
     def test_gateflow_rejects_too_young_listing_when_listing_time_supplied(self):
         candles, now = self.fixture()
