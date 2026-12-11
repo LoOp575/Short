@@ -242,13 +242,83 @@ def analyze_rebound_sideways(candles: Iterable[dict[str, Any]], *,
             "reason": "24h-low rebound threshold has not been reached",
         }
 
-    closes = [row["close"] for row in rows]
+    # Anchor sideways analysis to the latest CLOSED rebound event.
+    # The latest 12 candles must occur after the rebound trigger, never before it.
+    timed_rows = []
+    for row in rows:
+        ts = row.get("timestamp", row.get("open_time", row.get("time")))
+        try:
+            timed_rows.append((int(ts), row))
+        except (TypeError, ValueError):
+            timed_rows.append((0, row))
+    event_indices = []
+    interval_ms = 300_000
+    for i in range(288, len(timed_rows)):
+        ts, row = timed_rows[i]
+        prior_ts, prior_row = timed_rows[i - 1]
+        if ts <= 0 or prior_ts <= 0:
+            continue
+        window_start = ts - 86_400_000
+        window = [item for stamp, item in timed_rows[:i + 1] if window_start <= stamp <= ts]
+        prior_start = prior_ts - 86_400_000
+        prior_window = [item for stamp, item in timed_rows[:i] if prior_start <= stamp <= prior_ts]
+        if not window or not prior_window:
+            continue
+        first_ts = int(window[0].get("timestamp", window[0].get("open_time", window[0].get("time"))))
+        if first_ts - window_start > interval_ms + 1_000:
+            continue
+        rolling_low = min(float(item["low"]) for item in window)
+        prior_low = min(float(item["low"]) for item in prior_window)
+        crossed = float(row["close"]) >= rolling_low * (1.0 + min_rebound_pct / 100.0)
+        was_below = float(prior_row["close"]) < prior_low * (1.0 + min_rebound_pct / 100.0)
+        if crossed and was_below:
+            event_indices.append(i)
+
+    if not event_indices:
+        return {
+            "state": "REBOUND_ACTIVE",
+            "rebound": rebound,
+            "sideways": None,
+            "event": {"status": "WAITING_FOR_CLOSED_REBOUND_CROSS"},
+            "reason": "The live price meets the rebound threshold, but no closed 5m candle has confirmed the rebound event yet.",
+        }
+
+    event_index = event_indices[-1]
+    post_rebound = rows[event_index:]
+    event_timestamp = timed_rows[event_index][0]
+    if len(post_rebound) < 12:
+        return {
+            "state": "REBOUND_ACTIVE",
+            "rebound": rebound,
+            "sideways": None,
+            "event": {
+                "status": "POST_REBOUND_OBSERVATION",
+                "timestamp_ms": event_timestamp,
+                "closed_candles_after_trigger": max(0, len(post_rebound) - 1),
+                "required_closed_candles": 12,
+            },
+            "reason": "Rebound is confirmed; waiting for at least 12 closed post-rebound candles before testing consolidation.",
+        }
+
+    closes = [row["close"] for row in post_rebound]
     recent_returns = _returns(closes[-13:])
     vr_returns = _returns(closes[-25:])
+    if len(recent_returns) < 8 or len(vr_returns) < 16:
+        return {
+            "state": "REBOUND_ACTIVE",
+            "rebound": rebound,
+            "sideways": None,
+            "event": {
+                "status": "POST_REBOUND_OBSERVATION",
+                "timestamp_ms": event_timestamp,
+                "closed_candles_after_trigger": len(post_rebound) - 1,
+            },
+            "reason": "Not enough post-rebound returns for the configured sideways metrics.",
+        }
     er = efficiency_ratio(recent_returns)
     vr_5m = variance_ratio(vr_returns, q=4)
 
-    recent = rows[-12:]
+    recent = post_rebound[-12:]
     recent_range_pct = (
         (max(row["high"] for row in recent) -
          min(row["low"] for row in recent)) /
@@ -290,6 +360,12 @@ def analyze_rebound_sideways(candles: Iterable[dict[str, Any]], *,
     return {
         "state": "SIDEWAYS_CONFIRMED" if confirmed else "REBOUND_ACTIVE",
         "rebound": rebound,
+        "event": {
+            "status": "REBOUND_CONFIRMED",
+            "timestamp_ms": event_timestamp,
+            "closed_candles_after_trigger": len(post_rebound) - 1,
+            "analysis_window": "post_rebound_only",
+        },
         "sideways": {
             "confirmed": confirmed,
             "checks": {
