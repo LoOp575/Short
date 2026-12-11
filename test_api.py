@@ -31,6 +31,27 @@ class AriApiTests(unittest.TestCase):
         self.assertTrue(response.json()["passed"])
         self.assertAlmostEqual(response.json()["low_24h"], 100.0)
 
+
+    def test_sideways_endpoint_requires_rebound(self):
+        start = 1_800_000_000_000
+        candles = []
+        for i in range(289):
+            close = 100.5 + (0.15 if i % 2 else -0.15)
+            candles.append({
+                "timestamp": start + i * 300_000,
+                "open": close,
+                "high": close + 0.2,
+                "low": close - 0.2,
+                "close": close,
+                "volume": 1000.0,
+            })
+        response = self.client.post("/api/sideways", json={
+            "candles": candles,
+            "as_of_ms": start + 86_400_000,
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["state"], "WAITING_FOR_REBOUND")
+
     def test_rebound_rejects_unsorted_candles(self):
         response = self.client.post("/api/rebound", json={
             "candles": [
