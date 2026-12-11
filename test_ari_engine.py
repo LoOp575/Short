@@ -27,7 +27,7 @@ class AriEngineTests(unittest.TestCase):
     def test_rolling_24h_rebound_uses_timestamp_window(self):
         start = 1_800_000_000_000
         candles = [
-            {"timestamp": start, "low": 90.0, "close": 91.0},
+            {"timestamp": start - 60_000, "low": 90.0, "close": 91.0},
             {"timestamp": start + 60_000, "low": 100.0, "close": 102.7},
             {"timestamp": start + 86_400_000, "low": 99.0, "close": 103.0},
         ]
