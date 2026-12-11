@@ -26,11 +26,12 @@ class AriEngineTests(unittest.TestCase):
 
     def test_rolling_24h_rebound_uses_timestamp_window(self):
         start = 1_800_000_000_000
-        candles = [
-            {"timestamp": start - 60_000, "low": 90.0, "close": 91.0},
-            {"timestamp": start + 60_000, "low": 100.0, "close": 102.7},
-            {"timestamp": start + 86_400_000, "low": 99.0, "close": 103.0},
-        ]
+        candles = [{"timestamp": start - 300_000, "low": 90.0, "close": 91.0}]
+        candles.extend({
+            "timestamp": start + i * 300_000,
+            "low": 99.0 if i == 288 else 100.0,
+            "close": 103.0,
+        } for i in range(289))
         result = candidate_from_rolling_24h(candles, price=103.0, as_of_ms=start + 86_400_000)
         self.assertTrue(result["passed"])
         self.assertAlmostEqual(result["low_24h"], 99.0)
@@ -43,7 +44,12 @@ class AriEngineTests(unittest.TestCase):
 
     def test_rolling_24h_excludes_future_candles(self):
         start = 1_800_000_000_000
-        candles = [{"timestamp": start, "low": 100.0, "close": 101.0}, {"timestamp": start + 60_000, "low": 1.0, "close": 101.0}]
+        candles = [{
+            "timestamp": start - 86_400_000 + i * 300_000,
+            "low": 100.0,
+            "close": 101.0,
+        } for i in range(289)]
+        candles.append({"timestamp": start + 300_000, "low": 1.0, "close": 101.0})
         result = candidate_from_rolling_24h(candles, price=103.0, as_of_ms=start)
         self.assertAlmostEqual(result["low_24h"], 100.0)
 
