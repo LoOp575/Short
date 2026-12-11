@@ -13,6 +13,7 @@ from fastapi.responses import HTMLResponse
 
 from ari_anomaly import analyze_anomalies
 from ari_gateflow import detect_gateflow
+from market_scanner import MarketDataError, scan_market
 from ari_engine import (
     analyze_ari,
     analyze_rebound_sideways,
@@ -40,10 +41,22 @@ def health() -> dict[str, Any]:
         "service": "ari-sai",
         "version": "0.1.0",
         "engine": "available",
-        "market_data": "caller_supplied",
+        "market_data": "binance_spot_public_rest",
         "trading_enabled": False,
     }
 
+
+
+
+@app.get("/api/market/scan")
+def market_scan(limit: int = 20) -> dict[str, Any]:
+    """Automatically scan the most liquid Binance Spot USDT pairs."""
+    if limit < 1 or limit > 30:
+        raise HTTPException(status_code=422, detail="limit must be between 1 and 30")
+    try:
+        return scan_market(limit=limit)
+    except MarketDataError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
 
 @app.post("/api/rebound")
 def rebound(payload: dict[str, Any]) -> dict[str, Any]:
