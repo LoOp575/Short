@@ -197,6 +197,129 @@ def candidate_from_rolling_24h(candles: Iterable[dict[str, Any]], *,
     return result
 
 
+
+def analyze_rebound_sideways(candles: Iterable[dict[str, Any]], *,
+                             as_of_ms: int | None = None,
+                             price: float | None = None,
+                             min_rebound_pct: float = 3.0,
+                             er_threshold: float = 0.20,
+                             vr_threshold: float = 0.86,
+                             compression_threshold: float = 0.80) -> dict[str, Any]:
+    """Event-conditioned 5m pipeline: rebound gate, then sideways confirmation.
+
+    The 1m leg of CYT's multi-scale VR is deliberately not synthesized from 5m.
+    VR here is a 5m-only reference metric and its threshold remains provisional.
+    """
+    raw_rows = list(candles)
+    if len(raw_rows) < 48:
+        return {
+            "state": "INSUFFICIENT_DATA",
+            "required_candles": 48,
+            "usable_candles": len(raw_rows),
+        }
+
+    rows = _clean_candles(raw_rows)
+    if len(rows) < 48:
+        return {
+            "state": "INSUFFICIENT_DATA",
+            "required_candles": 48,
+            "usable_candles": len(rows),
+            "reason": "too few valid OHLCV candles",
+        }
+
+    latest_price = price if price is not None else rows[-1]["close"]
+    rebound = candidate_from_rolling_24h(
+        raw_rows,
+        price=latest_price,
+        as_of_ms=as_of_ms,
+        min_rebound_pct=min_rebound_pct,
+    )
+    if not rebound["passed"]:
+        return {
+            "state": "WAITING_FOR_REBOUND",
+            "rebound": rebound,
+            "sideways": None,
+            "reason": "24h-low rebound threshold has not been reached",
+        }
+
+    closes = [row["close"] for row in rows]
+    recent_returns = _returns(closes[-13:])
+    vr_returns = _returns(closes[-25:])
+    er = efficiency_ratio(recent_returns)
+    vr_5m = variance_ratio(vr_returns, q=4)
+
+    recent = rows[-12:]
+    recent_range_pct = (
+        (max(row["high"] for row in recent) -
+         min(row["low"] for row in recent)) /
+        max(recent[-1]["close"], EPS) * 100.0
+    )
+
+    # Compare the latest 12-bar range only with earlier, non-overlapping-in-time
+    # history. The current 12 bars never enter the baseline.
+    history = rows[-72:-12]
+    baseline_ranges = []
+    for offset in range(max(0, len(history) - 11)):
+        sample = history[offset:offset + 12]
+        if len(sample) == 12 and sample[-1]["close"] > EPS:
+            baseline_ranges.append(
+                (max(row["high"] for row in sample) -
+                 min(row["low"] for row in sample)) /
+                sample[-1]["close"] * 100.0
+            )
+
+    if len(baseline_ranges) < 12:
+        return {
+            "state": "INSUFFICIENT_BASELINE",
+            "rebound": rebound,
+            "required_baseline_windows": 12,
+            "available_baseline_windows": len(baseline_ranges),
+        }
+
+    baseline_range_median = median(baseline_ranges)
+    compression_ratio = (
+        recent_range_pct / baseline_range_median
+        if baseline_range_median > EPS else 1.0
+    )
+
+    er_pass = er <= er_threshold
+    vr_pass = vr_5m <= vr_threshold
+    compression_pass = compression_ratio <= compression_threshold
+    confirmed = er_pass and vr_pass and compression_pass
+
+    return {
+        "state": "SIDEWAYS_CONFIRMED" if confirmed else "REBOUND_ACTIVE",
+        "rebound": rebound,
+        "sideways": {
+            "confirmed": confirmed,
+            "checks": {
+                "efficiency_ratio_pass": er_pass,
+                "variance_ratio_5m_pass": vr_pass,
+                "range_compression_pass": compression_pass,
+            },
+            "metrics": {
+                "efficiency_ratio_12": round(er, 6),
+                "variance_ratio_5m_q4": round(vr_5m, 6),
+                "recent_range_pct_12bars": round(recent_range_pct, 6),
+                "baseline_range_median_pct": round(baseline_range_median, 6),
+                "range_compression_ratio": round(compression_ratio, 6),
+            },
+            "thresholds": {
+                "efficiency_ratio_max": er_threshold,
+                "variance_ratio_5m_max": vr_threshold,
+                "range_compression_ratio_max": compression_threshold,
+            },
+            "timeframe": "5m",
+            "multi_scale_1m_used": False,
+            "vr_threshold_status": "provisional_5m_only_reference",
+        },
+        "risk_note": (
+            "Sideways confirmation is a research classification, not an entry signal. "
+            "Thresholds require event-conditioned backtesting."
+        ),
+    }
+
+
 def analyze_ari(candles: Iterable[dict[str, Any]], *,
                 min_candles: int = 30,
                 squeeze_range_pct: float = 0.65) -> dict[str, Any]:
