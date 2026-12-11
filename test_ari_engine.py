@@ -1,3 +1,4 @@
+from ari_anomaly import analyze_anomalies
 import unittest
 
 from ari_engine import analyze_ari, candidate_from_24h_low, candidate_from_rolling_24h, analyze_rebound_sideways, efficiency_ratio, robust_zscore
@@ -103,6 +104,61 @@ class AriEngineTests(unittest.TestCase):
         self.assertTrue(result["rebound"]["passed"])
         self.assertEqual(result["state"], "SIDEWAYS_CONFIRMED")
         self.assertFalse(result["sideways"]["multi_scale_1m_used"])
+
+
+    def test_anomaly_detects_whaleglass_taker_flow_outlier(self):
+        start = 1_800_000_000_000
+        candles = []
+        for i in range(40):
+            candles.append({
+                "timestamp": start + i * 300_000,
+                "open": 100.0, "high": 100.2, "low": 99.8, "close": 100.0,
+                "volume": 100.0, "taker_buy_volume": 52.0,
+                "quote_volume": 10_000.0,
+            })
+        candles[-1]["volume"] = 1000.0
+        candles[-1]["taker_buy_volume"] = 900.0
+        candles[-1]["quote_volume"] = 100_000.0
+        result = analyze_anomalies(candles)
+        self.assertTrue(result["taker_flow"]["is_outlier"])
+        self.assertEqual(result["taker_flow"]["side"], "BUY")
+        self.assertEqual(result["taker_flow"]["thresholds"]["dominance_min"], 0.25)
+
+    def test_anomaly_flags_possible_sell_absorption(self):
+        start = 1_800_000_000_000
+        candles = []
+        for i in range(40):
+            buy_share = 0.90 if i >= 37 else 0.52
+            candles.append({
+                "timestamp": start + i * 300_000,
+                "open": 100.0, "high": 100.2, "low": 99.8, "close": 100.0,
+                "volume": 100.0, "taker_buy_volume": 100.0 * buy_share,
+                "quote_volume": 10_000.0,
+            })
+        result = analyze_anomalies(candles)
+        self.assertEqual(result["absorption"]["side"], "SELL")
+        self.assertTrue(result["absorption"]["is_hypothesis_not_proof"])
+        self.assertIn("POSSIBLE_SELL_ABSORPTION", result["flags"])
+
+    def test_anomaly_requires_real_taker_side_data(self):
+        start = 1_800_000_000_000
+        candles = [{
+            "timestamp": start + i * 300_000,
+            "open": 100.0, "high": 100.2, "low": 99.8, "close": 100.0,
+            "volume": 100.0,
+        } for i in range(40)]
+        with self.assertRaises(ValueError):
+            analyze_anomalies(candles)
+
+    def test_anomaly_rejects_invalid_ohlcv_geometry(self):
+        start = 1_800_000_000_000
+        candles = [{
+            "timestamp": start + i * 300_000,
+            "open": 100.0, "high": 99.0, "low": 99.8, "close": 100.0,
+            "volume": 100.0, "taker_buy_volume": 50.0,
+        } for i in range(40)]
+        with self.assertRaises(ValueError):
+            analyze_anomalies(candles)
 
     def test_robust_baseline_can_score_current_separately(self):
         baseline = [1.0, 1.1, 0.9, 1.05, 0.95, 1.02, 0.98]
