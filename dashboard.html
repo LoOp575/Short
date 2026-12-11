@@ -2,72 +2,90 @@
 <html lang="id">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#0a0d12"><title>ARI-SAI | Market Intelligence</title>
+<meta name="theme-color" content="#090d13"><title>ARI-SAI | Auto Market Scanner</title>
 <style>
-:root{color-scheme:dark;--bg:#090c11;--panel:#10161f;--panel2:#141c27;--line:#202b38;--muted:#8c9aaa;--text:#e8eef5;--green:#48d6a0;--yellow:#f2bd61;--red:#ff747e;--blue:#78aaff}
-*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 15% -15%,#15273a 0,transparent 40%),var(--bg);color:var(--text);font:14px/1.5 Inter,ui-sans-serif,system-ui,-apple-system,Segoe UI,sans-serif}
-button,input,textarea{font:inherit}button{cursor:pointer}.shell{max-width:1440px;margin:auto;padding:24px}.top{display:flex;align-items:center;justify-content:space-between;gap:16px;border-bottom:1px solid var(--line);padding:4px 0 22px}.brand{display:flex;align-items:center;gap:12px}.mark{width:38px;height:38px;border-radius:11px;background:linear-gradient(135deg,#55e0ad,#4389ff);display:grid;place-items:center;color:#071018;font-weight:900;font-size:18px}.brand h1{font-size:17px;letter-spacing:.12em;margin:0}.brand small,.muted{color:var(--muted)}.topright{display:flex;align-items:center;gap:10px}.pill{border:1px solid var(--line);border-radius:99px;padding:7px 11px;color:var(--muted);font-size:12px}.dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--yellow);margin-right:7px}.hero{display:flex;justify-content:space-between;align-items:end;margin:26px 0 18px;gap:15px}.eyebrow{color:var(--green);font-size:11px;font-weight:700;letter-spacing:.16em}.hero h2{font-size:27px;line-height:1.15;margin:7px 0}.hero p{color:var(--muted);margin:0}.btn{border:1px solid var(--line);background:#192432;color:var(--text);border-radius:9px;padding:10px 14px;font-weight:650}.btn.primary{background:var(--green);color:#07140f;border-color:var(--green)}.btn:disabled{opacity:.5;cursor:wait}.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}.card{background:linear-gradient(160deg,#121a24,#0e141c);border:1px solid var(--line);border-radius:13px;padding:16px;min-width:0}.stat-label{font-size:11px;color:var(--muted);letter-spacing:.09em;text-transform:uppercase}.stat-value{font-size:22px;font-weight:750;margin:8px 0 2px}.stat-note{font-size:11px;color:var(--muted)}.layout{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(300px,.85fr);gap:14px;margin-top:14px}.section-title{display:flex;align-items:center;justify-content:space-between;margin-bottom:13px}.section-title h3{font-size:14px;margin:0}.tag{font-size:10px;letter-spacing:.07em;border:1px solid var(--line);padding:4px 7px;border-radius:6px;color:var(--muted)}.field{margin:12px 0}.field label{display:block;color:#b4c0cc;font-size:12px;margin-bottom:6px}.field input,.field textarea{width:100%;background:#0a1017;border:1px solid #293646;color:var(--text);border-radius:8px;padding:10px;outline:none}.field input:focus,.field textarea:focus{border-color:var(--blue)}textarea{min-height:190px;resize:vertical;font:12px/1.55 ui-monospace,SFMono-Regular,monospace}.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}.hint{font-size:11px;color:var(--muted);margin-top:6px}.actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:14px}.result{min-height:230px}.empty{border:1px dashed #2b3948;border-radius:10px;padding:25px;text-align:center;color:var(--muted);margin-top:10px}.empty b{display:block;color:#dce5ee;margin-bottom:5px}.stage{display:flex;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid var(--line)}.stage:last-child{border:0}.stage-icon{width:27px;height:27px;border-radius:8px;display:grid;place-items:center;background:#1a2734;color:var(--muted);font-size:12px}.stage-main{flex:1}.stage-main b{display:block;font-size:12px}.stage-main small{color:var(--muted);font-size:11px}.status{font-size:10px;font-weight:700;letter-spacing:.06em}.good{color:var(--green)}.warn{color:var(--yellow)}.bad{color:var(--red)}.neutral{color:var(--muted)}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#090e14;border:1px solid var(--line);border-radius:9px;padding:12px;font:11px/1.5 ui-monospace,monospace;color:#bdcbd9;max-height:300px;overflow:auto}.foot{margin:18px 0 8px;color:#6f7e8d;font-size:11px;text-align:center}.notice{border-left:3px solid var(--yellow);padding:10px 12px;background:#1b1a16;color:#c9b995;border-radius:4px;font-size:11px;margin-top:12px}
-@media(max-width:900px){.grid{grid-template-columns:repeat(2,1fr)}.layout{grid-template-columns:1fr}.hero{align-items:start;flex-direction:column}.shell{padding:16px}}@media(max-width:480px){.grid{gap:8px}.card{padding:12px}.stat-value{font-size:19px}.topright .pill:nth-child(2){display:none}.row{grid-template-columns:1fr}}
+:root{color-scheme:dark;--bg:#090d13;--panel:#111923;--panel2:#151f2b;--line:#253241;--text:#e7edf4;--muted:#91a0af;--green:#48d6a0;--yellow:#f0bd65;--red:#ff737d;--blue:#7faeff}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 12% -20%,#19314a 0,transparent 42%),var(--bg);color:var(--text);font:14px/1.5 Inter,system-ui,-apple-system,Segoe UI,sans-serif}
+button,select,input{font:inherit}button{cursor:pointer}.shell{max-width:1480px;margin:auto;padding:24px}.top{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:3px 0 20px;border-bottom:1px solid var(--line)}.brand{display:flex;align-items:center;gap:12px}.mark{width:40px;height:40px;display:grid;place-items:center;border-radius:12px;background:linear-gradient(140deg,#54e0ad,#5793ff);color:#07130f;font-weight:900;font-size:19px}.brand h1{font-size:16px;letter-spacing:.13em;margin:0}.brand small{color:var(--muted)}.pills{display:flex;gap:8px;align-items:center}.pill,.tag{border:1px solid var(--line);border-radius:99px;padding:6px 10px;color:var(--muted);font-size:11px;white-space:nowrap}.dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--yellow);margin-right:7px}.hero{display:flex;justify-content:space-between;align-items:end;gap:15px;margin:25px 0 17px}.eyebrow{color:var(--green);font-weight:750;font-size:10px;letter-spacing:.17em}.hero h2{font-size:28px;line-height:1.2;margin:6px 0}.hero p{margin:0;color:var(--muted)}.controls{display:flex;align-items:center;gap:9px;flex-wrap:wrap}.btn{border:1px solid var(--line);background:#192534;color:var(--text);border-radius:9px;padding:10px 14px;font-weight:700}.btn.primary{background:var(--green);color:#07150f;border-color:var(--green)}.btn:disabled{opacity:.55;cursor:wait}select,input{background:#0d141d;border:1px solid var(--line);border-radius:8px;color:var(--text);padding:9px 11px}.stats{display:grid;grid-template-columns:repeat(5,1fr);gap:11px}.card{background:linear-gradient(155deg,#131d28,#0f151e);border:1px solid var(--line);border-radius:13px;padding:15px;min-width:0}.stat-label{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.1em}.stat-value{font-size:25px;font-weight:780;margin:6px 0 1px;font-variant-numeric:tabular-nums}.stat-note{font-size:10px;color:var(--muted)}.toolbar{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:18px 0 10px;flex-wrap:wrap}.toolbar h3{font-size:14px;margin:0}.filters{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.switch{display:flex;align-items:center;gap:7px;color:var(--muted);font-size:11px}.switch input{accent-color:var(--green)}.table-wrap{overflow:auto;border:1px solid var(--line);border-radius:12px;background:#0e151e}table{width:100%;border-collapse:collapse;min-width:920px}th{text-align:right;color:#8796a6;font-size:10px;letter-spacing:.08em;text-transform:uppercase;padding:12px 13px;border-bottom:1px solid var(--line);white-space:nowrap}td{text-align:right;padding:13px;border-bottom:1px solid #1d2935;font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap}th:first-child,td:first-child{text-align:left}tr:last-child td{border-bottom:0}tbody tr{cursor:pointer}tbody tr:hover{background:#172332}.symbol{font-weight:760;color:#e9f1f8}.sub{display:block;color:var(--muted);font-size:10px;font-weight:400}.positive{color:var(--green)}.negative{color:var(--red)}.status{font-size:10px;font-weight:800;letter-spacing:.05em;padding:4px 7px;border-radius:6px;background:#1b2936;color:var(--muted)}.status.good{color:var(--green);background:#123027}.status.warn{color:var(--yellow);background:#302718}.status.bad{color:var(--red);background:#321c23}.muted{color:var(--muted)}.empty{padding:35px;text-align:center;color:var(--muted)}.bottom{display:grid;grid-template-columns:1.2fr .8fr;gap:12px;margin-top:13px}.detail pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:380px;overflow:auto;color:#bac8d7;background:#090f16;padding:12px;border:1px solid var(--line);border-radius:9px;font:11px/1.55 ui-monospace,monospace}.detail h3,.method h3{font-size:13px;margin:0 0 9px}.method p{color:var(--muted);font-size:11px;margin:6px 0}.footer{text-align:center;color:#687889;font-size:10px;margin:18px 0 4px}.error{display:none;margin-top:12px;padding:11px 13px;border:1px solid #65333b;background:#26161b;color:#ffadb4;border-radius:9px;font-size:12px}.timestamp{color:var(--muted);font-size:10px}
+@media(max-width:900px){.stats{grid-template-columns:repeat(3,1fr)}.bottom{grid-template-columns:1fr}.shell{padding:16px}.hero{align-items:start;flex-direction:column}}@media(max-width:540px){.stats{grid-template-columns:repeat(2,1fr);gap:8px}.stat-value{font-size:21px}.top{align-items:flex-start}.pills{flex-direction:column;align-items:flex-end}.hero h2{font-size:24px}.controls{width:100%}.controls .btn{flex:1}.controls select{flex:1}}
 </style>
 </head>
-<body><main class="shell">
-<header class="top"><div class="brand"><div class="mark">A</div><div><h1>ARI-SAI <span style="color:var(--green)">/</span> TERMINAL</h1><small>Market structure & anomaly intelligence · v2</small></div></div><div class="topright"><span class="pill"><i class="dot" id="apiDot"></i><span id="apiStatus">Checking API</span></span><span class="pill">RESEARCH MODE</span></div></header>
-<section class="hero"><div><div class="eyebrow">ANALYTICS WORKSPACE</div><h2>Market Intelligence Dashboard</h2><p>Rebound → sideways → order-flow anomaly → GateFlow confirmation.</p></div><button class="btn" id="healthBtn">↻ Check API</button></section>
-<section class="grid">
-<div class="card"><div class="stat-label">Engine status</div><div class="stat-value" id="engineStat">Checking</div><div class="stat-note">FastAPI service health</div></div>
-<div class="card"><div class="stat-label">Analysis timeframe</div><div class="stat-value">5m + 15m</div><div class="stat-note">Native candles, no synthetic timeframe</div></div>
-<div class="card"><div class="stat-label">Rebound trigger</div><div class="stat-value">≥ 3.0%</div><div class="stat-note">From rolling 24h low</div></div>
-<div class="card"><div class="stat-label">Execution mode</div><div class="stat-value">Disabled</div><div class="stat-note">No orders · no auto trading</div></div>
+<body>
+<main class="shell">
+<header class="top">
+ <div class="brand"><div class="mark">A</div><div><h1>ARI-SAI <span style="color:var(--green)">/</span> SCANNER</h1><small>Autonomous market structure intelligence · v2</small></div></div>
+ <div class="pills"><span class="pill"><i class="dot" id="apiDot"></i><span id="apiState">CONNECTING</span></span><span class="pill">BINANCE SPOT · PUBLIC DATA</span></div>
+</header>
+<section class="hero">
+ <div><div class="eyebrow">LIVE MARKET RADAR</div><h2>Automatic Market Scanner</h2><p>Scan USDT pairs automatically. No manual candle input. No trade execution.</p></div>
+ <div class="controls"><select id="limit"><option value="10">Top 10 pairs</option><option value="20" selected>Top 20 pairs</option><option value="30">Top 30 pairs</option></select><button class="btn primary" id="scanBtn">↻ Scan market now</button></div>
 </section>
-<section class="layout">
-<div class="card"><div class="section-title"><h3>Run market analysis</h3><span class="tag">INPUT · JSON</span></div>
-<div class="row"><div class="field"><label for="symbol">Symbol (label only)</label><input id="symbol" value="BTCUSDT" placeholder="BTCUSDT"></div><div class="field"><label for="price">Current price (optional)</label><input id="price" type="number" step="any" placeholder="Leave blank to infer"></div></div>
-<div class="field"><label for="candles5">5-minute candles · required</label><textarea id="candles5" spellcheck="false" placeholder='Paste chronological candle objects as JSON array. Required fields: timestamp, open, high, low, close, volume, taker_buy_volume.
-
-[
-  {
-    "timestamp": 1797000000000,
-    "open": 90000,
-    "high": 90100,
-    "low": 89900,
-    "close": 90050,
-    "volume": 12.5,
-    "taker_buy_volume": 7.2
-  }
-]'></textarea><div class="hint">Minimum data and full rolling 24h coverage are enforced by the engine. Use real exchange data.</div></div>
-<div class="field"><label for="candles15">15-minute candles · optional GateFlow</label><textarea id="candles15" spellcheck="false" style="min-height:115px" placeholder="Paste native closed 15m candle JSON array for GateFlow. Do not resample 5m candles here."></textarea></div>
-<div class="actions"><button class="btn primary" id="scanBtn">▶ Run analysis</button><button class="btn" id="clearBtn">Clear input</button></div>
-<div class="notice">The dashboard does not fetch market data automatically. Paste genuine OHLCV candles from your exchange data source. Results are research signals, not trading instructions.</div>
-</div>
-<div class="card result"><div class="section-title"><h3>Analysis pipeline</h3><span class="tag" id="runState">WAITING</span></div>
-<div id="stages"><div class="empty"><b>Ready for analysis</b>Submit candle data to inspect each strategy gate and its result.</div></div>
-<div style="margin-top:17px"><div class="section-title"><h3>Summary</h3><span class="tag" id="symbolOut">NO SYMBOL</span></div><div id="summary" class="empty">No analysis has been run.</div></div>
-</div>
+<section class="stats">
+ <div class="card"><div class="stat-label">Pairs scanned</div><div class="stat-value" id="scanned">—</div><div class="stat-note">Binance USDT spot universe</div></div>
+ <div class="card"><div class="stat-label">Rebound candidates</div><div class="stat-value" id="rebound">—</div><div class="stat-note">At least +3% from rolling 24h low</div></div>
+ <div class="card"><div class="stat-label">Sideways confirmed</div><div class="stat-value" id="sideways">—</div><div class="stat-note">5m structure confirmation</div></div>
+ <div class="card"><div class="stat-label">GateFlow detected</div><div class="stat-value" id="gateflow">—</div><div class="stat-note">Native 15m sell-spike reclaim</div></div>
+ <div class="card"><div class="stat-label">Scan duration</div><div class="stat-value" id="duration">—</div><div class="stat-note" id="lastScan">Waiting for first scan</div></div>
 </section>
-<section class="card" style="margin-top:14px"><div class="section-title"><h3>Raw engine response</h3><span class="tag">JSON RESPONSE</span></div><pre id="raw">Waiting for API response…</pre></section>
-<footer class="foot">ARI-SAI v2 · Stateless analysis · Caller-supplied data · Trading execution disabled</footer>
+<div class="error" id="error"></div>
+<section class="toolbar">
+ <h3>Market opportunities <span class="tag" id="rowCount">0 PAIRS</span></h3>
+ <div class="filters"><input id="search" placeholder="Search symbol…" aria-label="Search symbol"><select id="filter"><option value="ALL">All states</option><option value="REBOUND">Rebound ≥3%</option><option value="SIDEWAYS">Sideways</option><option value="GATEFLOW">GateFlow</option><option value="ERROR">Scan errors</option></select><label class="switch"><input type="checkbox" id="auto" checked> Auto refresh · 60s</label></div>
+</section>
+<div class="table-wrap"><table><thead><tr><th>Asset / pair</th><th>24h change</th><th>24h quote volume</th><th>Rebound from low</th><th>Sideways 5m</th><th>Anomaly 5m</th><th>GateFlow 15m</th><th>Scanner state</th></tr></thead><tbody id="rows"><tr><td colspan="8" class="empty">Connecting to Binance market scanner…</td></tr></tbody></table></div>
+<section class="bottom">
+ <div class="card detail"><h3>Selected pair · engine evidence</h3><div class="muted" id="selectedHint">Select a market row to inspect the full engine response.</div><pre id="detailJson">No pair selected.</pre></div>
+ <div class="card method"><h3>Scanner pipeline</h3><p><b>01 · Universe:</b> highest 24h quote-volume Binance Spot USDT pairs.</p><p><b>02 · Rebound:</b> rolling 24h low to current price, trigger ≥3%.</p><p><b>03 · Sideways:</b> 5m ER, VR and range-compression gates.</p><p><b>04 · Anomaly:</b> CYT CVD/absorption and WhaleGlass aggressive-flow logic.</p><p><b>05 · GateFlow:</b> native closed 15m sell-spike and reclaim confirmation.</p><p><b>Data discipline:</b> incomplete candles excluded. Missing history is not fabricated. No orders are placed.</p><p class="timestamp" id="sourceStamp">Source: Binance Spot public REST API.</p></div>
+</section>
+<footer class="footer">ARI-SAI v2 · Research scanner · Binance Spot public market data · Not financial advice · Trading disabled</footer>
 </main>
 <script>
 const $=id=>document.getElementById(id);
-const fmt=v=>typeof v==="number"?Number(v.toFixed(4)).toLocaleString("en-US"):v??"—";
-function setApi(ok,msg){$("apiDot").style.background=ok?"var(--green)":"var(--red)";$("apiStatus").textContent=msg;$("engineStat").textContent=ok?"ONLINE":"OFFLINE";$("engineStat").style.color=ok?"var(--green)":"var(--red)"}
-async function checkHealth(){try{const r=await fetch("/api/health");if(!r.ok)throw Error("HTTP "+r.status);const d=await r.json();setApi(!!d.ok,d.ok?"API Online":"API unavailable");$("raw").textContent=JSON.stringify(d,null,2)}catch(e){setApi(false,"API unreachable");$("raw").textContent="Health check failed: "+e.message}}
-function obj(v){return v&&typeof v==="object"?v:{}}
-function statusClass(s){s=String(s??"").toUpperCase();if(/CONFIRMED|DETECTED|PASS|HEALTHY|TRUE|READY/.test(s))return"good";if(/POSSIBLE|DEGRADED|SKIPPED|NOT_PROVIDED|UNRESOLVED|UNKNOWN/.test(s))return"warn";if(/REJECT|FAILED|FALSE|ERROR|DOWN/.test(s))return"bad";return"neutral"}
-function stage(name,detail,status){return '<div class="stage"><div class="stage-icon">◆</div><div class="stage-main"><b>'+name+'</b><small>'+detail+'</small></div><span class="status '+statusClass(status)+'">'+String(status??"—").replaceAll("_"," ")+'</span></div>'}
-function render(d){const rs=obj(d.rebound_sideways),an=obj(d.anomaly),gf=obj(d.gateflow);let html="";
-html+=stage("01 · Rebound detection","Rolling 24h low and rebound threshold",rs.rebound_detected??rs.state??d.state);
-html+=stage("02 · Sideways confirmation","Efficiency ratio, variance ratio and compression",rs.state??"NOT RUN");
-html+=stage("03 · Flow anomaly","CVD, taker-flow outlier and absorption",d.anomaly_skipped?"SKIPPED":an.classification??an.state??"ANALYZED");
-html+=stage("04 · GateFlow 15m","Sell spike, MFI and reclaim confirmation",gf.status??"NOT PROVIDED");
-$("stages").innerHTML=html;
-const bits=[];if(d.state)bits.push("Pipeline: "+d.state);if(rs.rebound_pct!==undefined)bits.push("Rebound: "+fmt(rs.rebound_pct)+"%");if(rs.state)bits.push("Structure: "+rs.state);if(an.classification)bits.push("Anomaly: "+an.classification);if(gf.reason)bits.push("GateFlow: "+gf.reason);if(!bits.length)bits.push("Engine response received. Inspect raw JSON for detailed fields.");
-$("summary").className="";$("summary").style.cssText="font-size:12px;line-height:1.8;color:#c6d2de";$("summary").innerHTML=bits.map(x=>"<div>• "+x.replaceAll("<","&lt;")+"</div>").join("");$("runState").textContent="COMPLETED";$("symbolOut").textContent=$("symbol").value.trim().toUpperCase()||"UNKNOWN"}
-$("healthBtn").addEventListener("click",checkHealth);
-$("clearBtn").addEventListener("click",()=>{$("candles5").value="";$("candles15").value="";$("price").value="";$("raw").textContent="Input cleared.";$("stages").innerHTML='<div class="empty"><b>Ready for analysis</b>Submit candle data to inspect each strategy gate and its result.</div>';$("summary").className="empty";$("summary").textContent="No analysis has been run.";$("runState").textContent="WAITING"});
-$("scanBtn").addEventListener("click",async()=>{let candles,c15;try{candles=JSON.parse($("candles5").value);if(!Array.isArray(candles)||!candles.length)throw Error("5m candles must be a non-empty JSON array");if($("candles15").value.trim()){c15=JSON.parse($("candles15").value);if(!Array.isArray(c15)||!c15.length)throw Error("15m candles must be a non-empty JSON array")}}catch(e){$("raw").textContent="Input error: "+e.message;$("runState").textContent="INVALID INPUT";return}
-const payload={candles};if($("price").value.trim())payload.price=Number($("price").value);if(c15)payload.candles_15m=c15;
-$("scanBtn").disabled=true;$("scanBtn").textContent="Analyzing…";$("runState").textContent="RUNNING";$("raw").textContent="Sending request to /api/scan …";
-try{const r=await fetch("/api/scan",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});const d=await r.json();$("raw").textContent=JSON.stringify(d,null,2);if(!r.ok)throw Error(d.detail||"HTTP "+r.status);render(d)}catch(e){$("runState").textContent="ERROR";$("stages").innerHTML='<div class="empty"><b>Analysis failed</b>'+e.message+'</div>';$("raw").textContent+="\n\nError: "+e.message}finally{$("scanBtn").disabled=false;$("scanBtn").textContent="▶ Run analysis"}});
-checkHealth();
-</script></body></html>
+let latestRows=[], timer=null, scanning=false;
+const num=(v,d=2)=>Number.isFinite(Number(v))?Number(v).toLocaleString("en-US",{maximumFractionDigits:d}):"—";
+const money=v=>{const n=Number(v);if(!Number.isFinite(n))return"—";if(n>=1e9)return"$"+(n/1e9).toFixed(2)+"B";if(n>=1e6)return"$"+(n/1e6).toFixed(2)+"M";if(n>=1e3)return"$"+(n/1e3).toFixed(1)+"K";return"$"+num(n)};
+const pct=(v)=>v==null?"—":(Number(v)>=0?"+":"")+num(Number(v),2)+"%";
+const setApi=(ok,label)=>{$("apiDot").style.background=ok?"var(--green)":"var(--red)";$("apiState").textContent=label};
+function stage(row){return row.rebound_sideways||{}}
+function reboundPct(row){return stage(row).rebound?.rebound_from_24h_low_pct}
+function passedRebound(row){return stage(row).rebound?.passed===true}
+function stateKey(row){if(row.gateflow?.detected)return"GATEFLOW";if(row.state==="SIDEWAYS_CONFIRMED")return"SIDEWAYS";if(passedRebound(row))return"REBOUND";if(row.state==="SCAN_ERROR")return"ERROR";return"ALL"}
+function badge(label,kind=""){const s=document.createElement("span");s.className="status "+kind;s.textContent=label;return s}
+function renderRows(){
+ const q=$("search").value.trim().toUpperCase(), f=$("filter").value;
+ const filtered=latestRows.filter(r=>(!q||r.symbol.includes(q))&&(f==="ALL"||stateKey(r)===f));
+ $("rowCount").textContent=filtered.length+" PAIRS";
+ const body=$("rows");body.replaceChildren();
+ if(!filtered.length){const tr=document.createElement("tr"),td=document.createElement("td");td.colSpan=8;td.className="empty";td.textContent="No pairs match this filter.";tr.append(td);body.append(tr);return}
+ for(const r of filtered){
+  const tr=document.createElement("tr");tr.addEventListener("click",()=>selectRow(r));
+  const asset=document.createElement("td"),strong=document.createElement("span"),sub=document.createElement("span");strong.className="symbol";strong.textContent=r.symbol;sub.className="sub";sub.textContent="BINANCE SPOT";asset.append(strong,sub);tr.append(asset);
+  const change=document.createElement("td");change.textContent=pct(r.change_24h_pct);change.className=Number(r.change_24h_pct)>=0?"positive":"negative";tr.append(change);
+  const vol=document.createElement("td");vol.textContent=money(r.quote_volume_24h);tr.append(vol);
+  const reb=document.createElement("td");reb.textContent=pct(reboundPct(r));reb.className=passedRebound(r)?"positive":"muted";tr.append(reb);
+  const side=document.createElement("td");side.append(badge(r.state==="SIDEWAYS_CONFIRMED"?"CONFIRMED":r.state==="REBOUND_ACTIVE"?"ACTIVE":"—",r.state==="SIDEWAYS_CONFIRMED"?"good":r.state==="REBOUND_ACTIVE"?"warn":""));tr.append(side);
+  const anomaly=document.createElement("td");anomaly.textContent=r.anomaly?.state||"—";anomaly.className=r.anomaly?"":"muted";tr.append(anomaly);
+  const gate=document.createElement("td");gate.append(badge(r.gateflow?.detected?(r.gateflow.tier||"DETECTED"):r.gateflow?.status||"—",r.gateflow?.detected?"good":""));tr.append(gate);
+  const state=document.createElement("td");let label=r.gateflow?.detected?"GATEFLOW":r.state==="SIDEWAYS_CONFIRMED"?"SIDEWAYS":passedRebound(r)?"REBOUND":r.state||"—";state.append(badge(label,r.gateflow?.detected||r.state==="SIDEWAYS_CONFIRMED"?"good":passedRebound(r)?"warn":r.state==="SCAN_ERROR"?"bad":""));tr.append(state);
+  body.append(tr);
+ }
+}
+function selectRow(row){$("selectedHint").textContent=row.symbol+" · "+row.state+" · "+row.candles_5m+" closed 5m candles · "+row.candles_15m+" closed 15m candles";$("detailJson").textContent=JSON.stringify(row,null,2)}
+async function runScan(){
+ if(scanning)return;scanning=true;$("scanBtn").disabled=true;$("scanBtn").textContent="Scanning…";$("error").style.display="none";$("lastScan").textContent="Fetching live market data…";
+ try{
+  const response=await fetch("/api/market/scan?limit="+encodeURIComponent($("limit").value),{cache:"no-store"});
+  const data=await response.json();if(!response.ok)throw new Error(data.detail||"Scanner HTTP "+response.status);
+  latestRows=data.results||[];const s=data.summary||{};
+  $("scanned").textContent=s.analyzed??0;$("rebound").textContent=s.rebound_candidates??0;$("sideways").textContent=s.sideways_confirmed??0;$("gateflow").textContent=s.gateflow_detected??0;$("duration").textContent=num(data.duration_ms,0)+" ms";
+  $("lastScan").textContent="Updated "+new Date(data.scanned_at_ms).toLocaleTimeString();
+  $("sourceStamp").textContent="Binance Spot · "+new Date(data.scanned_at_ms).toLocaleString()+" · "+(s.errors||0)+" pair errors";
+  setApi(true,"SCANNER ONLINE");renderRows();
+ }catch(e){setApi(false,"SCANNER ERROR");$("error").textContent="Market scan failed: "+e.message;$("error").style.display="block";$("lastScan").textContent="Scan failed"}
+ finally{$("scanBtn").disabled=false;$("scanBtn").textContent="↻ Scan market now";scanning=false}
+}
+function schedule(){if(timer)clearInterval(timer);timer=null;if($("auto").checked)timer=setInterval(runScan,60000)}
+$("scanBtn").addEventListener("click",runScan);$("search").addEventListener("input",renderRows);$("filter").addEventListener("change",renderRows);$("auto").addEventListener("change",schedule);$("limit").addEventListener("change",runScan);
+runScan();schedule();
+</script>
+</body></html>
