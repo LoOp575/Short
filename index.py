@@ -19,17 +19,18 @@ from ari_engine import (
     candidate_from_rolling_24h,
 )
 
+app = FastAPI(
+    title="ARI-SAI API",
+    version="0.1.0",
+    description="Rebound-to-sideways anomaly research engine with native 15m GateFlow confirmation.",
+)
+
 @app.get("/", response_class=HTMLResponse, include_in_schema=False)
 def dashboard() -> HTMLResponse:
     """Serve the ARI-SAI browser dashboard."""
     page = Path(__file__).with_name("dashboard.html")
     return HTMLResponse(page.read_text(encoding="utf-8"))
 
-app = FastAPI(
-    title="ARI-SAI API",
-    version="0.1.0",
-    description="Rebound-to-sideways anomaly research engine with native 15m GateFlow confirmation.",
-)
 
 
 @app.get("/api/health")
