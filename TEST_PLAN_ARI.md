@@ -1,140 +1,208 @@
-# ARI Test Plan and Final Acceptance Checklist
+# ARI-SAI v2 Test Plan: Rebound -> Sideways -> Anomaly Intelligence
 
-**Purpose:** define the complete test campaign before implementing the remaining ARI modules. Tests must be run and results recorded before merge to `main`.
+**Purpose:** verify the staged strategy in `ARI_BLUEPRINT.md`. This plan supersedes generic-only regime testing. Tests must be executed and recorded before merge to `main`.
 
-## 1. Test layers
+## 1. Required test layers
 
 | Layer | What it proves | Required |
 |---|---|---|
-| Unit | each formula and boundary condition works | Yes |
-| Property / invariant | mathematical and data invariants hold over many inputs | Yes |
-| Scenario / fixture | known market shapes produce explainable expected behavior | Yes |
-| Integration | data -> candidate -> event -> features -> state pipeline works | Yes |
-| No-look-ahead | no future observation leaks into a decision | Yes |
-| Regression | prior fixed cases do not silently change | Yes |
-| Historical backtest | chronological behavior under realistic costs | Yes |
-| Walk-forward | performance survives unseen periods | Yes |
-| Stress / fault | missing, corrupt, stale and extreme data fail safely | Yes |
+| Formula unit tests | each imported/adapted formula matches its definition | Yes |
+| Data validation | corrupt, stale or incomplete inputs fail safely | Yes |
+| Property / invariant | mathematical bounds and invariants hold | Yes |
+| Event scenario | rebound -> sideways -> anomaly sequence is interpreted correctly | Yes |
+| Integration | full data-to-event-to-state pipeline works | Yes |
+| No-look-ahead | future data cannot alter past decisions | Yes |
+| Regression | fixed historical cases do not silently change | Yes |
+| Backtest | chronological behavior net of realistic costs | Yes |
+| Walk-forward | results persist on unseen periods | Yes |
 
-## 2. Unit test matrix
+## 2. Rebound event tests
 
-### Data validation
-- Valid chronological OHLCV is accepted.
-- Duplicate, reversed and missing timestamps are detected.
-- Negative volume, non-positive prices, high below low, open/close outside high-low and impossible taker-buy volume are rejected or flagged according to the schema.
-- NaN, infinity, null and numeric strings have explicit handling.
-- A stale last candle is never treated as current.
-
-### Candidate gate and rolling low
-- Exactly +3.000% passes at a 3% threshold, subject to floating-point tolerance.
+- Exactly +3.000% passes at a 3% threshold, within numeric tolerance.
 - +2.999% fails; +3.001% passes.
-- Price equal to rolling low returns 0%; below the low is handled explicitly.
-- Invalid or zero price/low fails safely.
-- The low is calculated from the trailing 24h window available at the timestamp, not a future 24h low.
-- A low leaving the rolling window is removed.
-- Missing bars do not silently extend the time window.
-- Optional maximum rebound and liquidity/spread gates are independently tested.
+- Rolling low uses only the trailing 24h data available at the evaluation timestamp.
+- For complete 5m data, 24h corresponds to 288 candles.
+- Missing intervals, duplicate candles and stale feeds are detected.
+- A low leaving the 24h window is removed.
+- Future lows appended after timestamp T do not change the candidate result at T.
+- Repeated qualifying candles create one event, not a new event on every scan.
+- Event reset, expiry and re-arm behavior are deterministic.
+- Liquidity and spread filters are tested independently of the 3% formula.
 
-### Features
-- ER is bounded [0, 1]; monotonic returns approach 1; flat path returns 0.
-- Robust Z-score is finite for flat, sparse and outlier-heavy samples.
-- Current observation is excluded from its own anomaly baseline.
-- ATR is non-negative and responds to range expansion.
-- VWAP is volume-weighted; zero-volume behavior is explicit.
-- Flow imbalance is bounded [-1, 1]; taker data and proxy paths are distinguishable.
-- Variance Ratio is checked against a trusted reference and synthetic random-walk / persistent / mean-reverting data.
-- Wick ratios are bounded [0, 1] and do not divide by zero.
+## 3. Sideways gate tests
 
-### Intelligence
-- Strong higher-high/higher-low recovery with supportive flow can classify as continuation.
-- Narrow compression with intact structure and no distribution evidence can classify as sideways.
-- High sell pressure, VWAP loss and bearish structure can classify as reversal.
-- Large upper-wick rejection with abnormal sell volume raises reversal evidence.
-- Conflicting features classify as mixed rather than forcing a directional label.
-- Insufficient history returns INSUFFICIENT_DATA.
-- Anomaly flags do not automatically imply reversal.
+### Efficiency Ratio (CYT FP Live reference)
 
-### Risk layer (later stage)
-- Initial stop distance is positive and bounded by configured max risk.
-- Adaptive stop never widens initial risk.
-- Squeeze alone does not trigger stop.
-- Fees, spread and slippage reduce net reward and are included in TP/SL evaluation.
-- Gap-through-stop and ambiguous intrabar TP/SL ordering use conservative fill assumptions.
-- No output is presented as guaranteed or as a calibrated probability without calibration evidence.
+[
+ER=\frac{|\sum r_i|}{\sum |r_i|}
+]
 
-## 3. Scenario fixture matrix
+- ER remains in [0, 1].
+- Monotonic movement approaches 1.
+- A flat or strongly oscillating path approaches 0.
+- Zero denominator and insufficient history are handled explicitly.
+- The event-conditioned 5m implementation is compared with the source formula.
 
-Create deterministic, timestamped fixtures with at least 100 warm-up candles plus the event window where required:
+### Variance Ratio (CYT FP Live reference)
 
-1. `healthy_rebound_continuation`: rebound >=3%, higher lows, positive taker flow, expanding but orderly volume.
-2. `healthy_sideways_compression`: rebound >=3%, tight range, stable support, no persistent sell-flow deterioration.
-3. `distribution_after_rebound`: price stalls, sell flow rises, upper wicks and negative CVD appear.
-4. `confirmed_bearish_reversal`: VWAP loss plus lower-high/lower-low and downside impulse.
-5. `false_breakdown_recovery`: temporary support sweep followed by reclaim; avoid premature confirmed reversal.
-6. `volume_spike_no_price_progress`: abnormal volume with low directional progress.
-7. `thin_liquidity_noise`: wide spread / low quote volume; candidate must be filtered or confidence reduced.
-8. `missing_taker_flow`: proxy source must be clearly disclosed.
-9. `gap_and_stale_feed`: output must be invalid/insufficient, not a confident signal.
-10. `extreme_candle`: anomaly detected without crashing or overflowing.
-11. `rebound_below_three_percent`: candidate rejected.
-12. `rolling_low_expires`: old low rolls out after 24 hours and rebound is recalculated correctly.
+[
+VR_{blend}=0.65VR_{5m}+0.35VR_{1m}
+]
 
-Expected state labels and acceptable score ranges must be documented with each fixture. Do not tune thresholds on the final holdout fixtures.
+- Test the native source implementation against a trusted reference.
+- Test persistent, random-walk and mean-reverting synthetic paths.
+- Do not calculate the blend if genuine 1m data is unavailable.
+- Never synthesize 1m candles from 5m candles.
+- If a 5m-only fallback exists, it must have its own name, configuration and tests.
+- Validate the source's reference thresholds (ER <= 0.20, VR <= 0.86) on event-conditioned data before production use.
 
-## 4. No-look-ahead and leakage tests
+### Range and structure
 
-- At timestamp T, mutate all candles after T; output at T must remain byte-for-byte identical.
-- Rolling 24h low at T must not change when future lows are appended.
-- Feature windows end at or before T.
-- Event origin is the first eligible observation at or before T, not a future trigger.
-- Backtest orders/fills occur only after signal availability.
-- Normalization, imputation and threshold fitting use training data only.
-- Test/holdout labels never influence feature selection or parameter tuning.
+- Narrow range and contracting ATR with intact support can qualify as sideways.
+- One flat candle cannot qualify as confirmed sideways.
+- Wide range or directional breakout cannot qualify as sideways.
+- A support break with persistent downside structure blocks healthy-sideways classification.
+- Candle overlap, wick ratios and VWAP distance have bounded/defined behavior.
+- Minimum persistence and warm-up requirements are enforced.
 
-## 5. Integration tests
+## 4. Sideways anomaly formula tests
 
-- Valid raw fixture passes adapter -> normalization -> validation -> rolling low -> candidate gate.
-- Candidate pass creates exactly one event for a rebound episode.
-- Event segmenter supplies only post-trigger candles to the intelligence layer.
-- Missing optional data is reflected in data_quality.
-- Invalid required data blocks downstream classification.
-- Output schema is stable and serializable.
-- Same pinned input + config produces same output hash.
-- A scanner batch with mixed valid/invalid symbols isolates failures per symbol.
+### CYT FP Live: multi-scale CVD
 
-## 6. Backtest and walk-forward protocol
+[
+CVD_{imbalance}=\frac{\sum_i w_i(2TB_i-V_i)}{\sum_i w_iV_i},
+\quad w_i=e^{-\lambda age_i}
+]
 
-- Split by time, never randomly shuffle candle rows.
-- Use chronological train / validation / final holdout periods.
-- Apply rolling or anchored walk-forward folds; freeze parameters before each test fold.
-- Include maker/taker fees as applicable, spread, slippage, funding for perpetuals, and conservative fill rules.
-- Compare against baselines: buy-and-hold over event horizon, simple rebound-only entry, and a no-trade baseline.
-- Report event count, win rate, expectancy, profit factor, max drawdown, average win/loss, MAE, MFE, turnover, exposure, net return and per-regime confusion matrix.
-- Report per-symbol and per-market-regime dispersion; do not hide failed symbols.
-- Bootstrap confidence intervals where sample size permits.
-- Require a minimum sample size to be set before running the final evaluation; if not met, mark results inconclusive rather than passing.
-- Record dataset source, retrieval time, symbol universe, candle range, code commit, config hash and test command.
+- Positive taker delta indicates aggressive buy pressure; negative indicates aggressive sell pressure.
+- Imbalance is bounded when denominator is valid.
+- Age decay decreases with age for positive lambda.
+- Time units and multi-horizon aggregation are fixed and tested.
+- Missing native taker data never silently becomes native CVD.
+- Proxy and native paths produce distinct source labels.
 
-## 7. Release gates
+### CYT FP Live: absorption estimate
 
-A stage passes only if:
-- All tests in its layer pass.
-- No unresolved critical data-integrity or look-ahead defect remains.
-- Failures and skipped tests are listed explicitly.
-- Backtest results include costs and baselines.
-- Walk-forward performance is not dependent on one symbol or one short market window.
-- The final holdout is evaluated once after parameters are frozen.
-- No claim of profitability is made from in-sample performance alone.
+[
+ExpectedMove=|CVD_{15m}|\times1.15\times\sigma_{15m}
+]
 
-## 8. Final run commands (after test harness is implemented)
+[
+Progress=Clamp\left(\frac{Direction\times Return_{15m}}{ExpectedMove},0,1\right)
+]
 
-```bash
-python -m unittest discover -s tests/unit -v
-python -m unittest discover -s tests/property -v
-python -m unittest discover -s tests/integration -v
-python -m unittest discover -s tests/regression -v
-python scripts/validate_data.py --input DATASET_PATH
-python scripts/run_backtest.py --config ari_config.py --input DATASET_PATH --walk-forward
-```
+[
+Absorption=Strength\times(1-Progress)
+]
 
-The commands above define the target test interface; some commands will not run until their modules and scripts are implemented. Do not report them as passing before execution.
+- Strong buy flow + weak upside progress raises possible sell-absorption evidence.
+- Strong sell flow + weak downside progress raises possible buy-absorption evidence.
+- Strong directional progress reduces absorption estimate.
+- Zero expected movement, missing volatility and invalid direction fail safely.
+- Absorption is never treated as proof of hidden orders.
+- Require persistence / independent price confirmation before state promotion.
+
+### WhaleGlass Flow outlier
+
+[
+\Delta=2TB-V
+]
+
+[
+Dominance=\frac{|\Delta|}{V}
+]
+
+Reference source signature:
+[
+Dominance\geq0.25
+\quad\land\quad
+|\Delta|\times Price\geq2.5\times Median(|\Delta|USD)
+]
+
+- Delta sign and dominance are correct for buy/sell pressure.
+- Zero volume is handled explicitly.
+- Median baseline uses prior observations only, never the current observation.
+- Sparse baseline does not emit a confident outlier.
+- Reference thresholds are configurable and evaluated per venue / symbol / event timeframe.
+
+### WhaleGlass GateFlow sell-spike/reclaim
+
+Reference source signature:
+[
+GrossSell_j\geq3\times Median(GrossSell_{96})
+]
+with oversold context such as (MFI(14)<30), then:
+[
+GrossBuy_k\geq0.6\times GrossSell_j
+]
+and close above spike close.
+
+- Confirm exact source timeframe and meaning of the 96-sample window before porting.
+- Spike without reclaim must not emit reclaim confirmation.
+- Reclaim must occur after the sell spike.
+- Later candles cannot be used to label the earlier timestamp.
+- Treat as a specialized washout/reclaim signature, not general sideways logic.
+
+### CYT Fokker-Planck V2 corroboration
+
+- Exact source functions, parameters, units and guard conditions must be recorded before implementation.
+- Test source parity on pinned fixtures.
+- Missing inputs must reduce evidence / return unavailable, not fabricate a value.
+- FP corroboration must not override invalid data or a failed event gate.
+
+## 5. Required end-to-end scenario fixtures
+
+Each fixture must contain deterministic timestamps, warm-up data, a rebound event and the post-rebound window.
+
+1. `rebound_then_healthy_sideways`: +3% rebound, tight range, intact support, low adverse flow.
+2. `rebound_then_accumulation_hypothesis`: sideways, aggressive sell pressure, weak downside progress, then reclaim/support.
+3. `rebound_then_distribution_hypothesis`: sideways, aggressive buy pressure, weak upside progress, upper-wick rejection / VWAP weakness.
+4. `rebound_then_abnormal_buy_flow`: flow dominance and USD delta exceed prior-only baseline.
+5. `rebound_then_abnormal_sell_flow`: sell-side outlier with price impact context.
+6. `sell_spike_then_reclaim`: GateFlow-like washout/reclaim sequence.
+7. `sell_spike_no_reclaim`: no false buy-absorption confirmation.
+8. `sideways_then_breakout_up`: range exit with price, volume and flow confirmation.
+9. `sideways_then_breakdown`: support loss and confirmed bearish structure.
+10. `high_volume_no_price_progress`: abnormal volume / absorption hypothesis, not automatic reversal.
+11. `false_support_sweep_reclaim`: temporary breakdown then reclaim; avoid premature reversal.
+12. `rebound_below_three_percent`: no event created.
+13. `thin_liquidity_wide_spread`: candidate filtered or quality downgraded.
+14. `missing_native_taker_data`: proxy disclosed; native CVD unavailable.
+15. `missing_1m_data`: multi-scale VR unavailable; no fabricated blend.
+16. `gap_stale_or_corrupt_feed`: invalid/insufficient state, never confident classification.
+17. `rolling_low_expires`: rolling 24h low updates correctly.
+18. `conflicting_flow_and_structure`: state remains unresolved / mixed evidence.
+
+For each fixture, document expected primary state, expected anomaly flags, unavailable features and acceptable numeric tolerances. Do not tune against final holdout fixtures.
+
+## 6. No-look-ahead tests
+
+- At timestamp T, mutate all candles after T; every output at T remains byte-for-byte identical.
+- Rolling low at T is unchanged when future lows are appended.
+- Current candle is excluded from its own robust-Z / median anomaly baseline.
+- Event creation timestamp is the first qualifying observation.
+- Sideways state at T uses only candles closed by T.
+- Absorption and GateFlow reclaim labels are emitted only after the required later evidence is observable.
+- Backtest signal and fill timestamps respect actual data availability.
+- Threshold fitting and normalization use training folds only.
+
+## 7. Backtest and walk-forward protocol
+
+- Split by time, never randomly shuffle candles.
+- Use chronological train / validation / final holdout.
+- Freeze parameters before each test fold.
+- Include fees, spread, slippage and funding for perpetual markets.
+- Compare against rebound-only, simple range-breakout and no-trade baselines.
+- Report event count, state distribution, precision/recall where labels exist, expectancy, net return, profit factor, drawdown, MAE/MFE, holding time and cost contribution.
+- Report per-symbol, venue and market-regime dispersion; include failure cases.
+- Keep accumulation/distribution as hypotheses until labels and outcomes validate them.
+- If sample count is too small, result is inconclusive, not a pass.
+- Record dataset source, retrieval time, symbol universe, candle range, code commit, config hash and exact command.
+
+## 8. Release gates
+
+- No formula is marked implemented until its source, timeframe, units and adaptation are documented.
+- No test is marked passed until it has actually run.
+- No probability wording without calibration and reliability evaluation.
+- No merge to `main` before unit, scenario, integration, no-look-ahead, backtest and walk-forward gates pass.
+- No live execution as part of this research branch.
