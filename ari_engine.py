@@ -131,7 +131,8 @@ def candidate_from_24h_low(price: float, low_24h: float, min_rebound_pct: float 
 def candidate_from_rolling_24h(candles: Iterable[dict[str, Any]], *,
                                price: float | None = None,
                                as_of_ms: int | None = None,
-                               min_rebound_pct: float = 3.0) -> dict[str, Any]:
+                               min_rebound_pct: float = 3.0,
+                               interval_ms: int = 300_000) -> dict[str, Any]:
     """Calculate rebound from the low of timestamped candles in the prior 24h.
 
     Timestamps must be Unix milliseconds and candle rows must be chronological.
@@ -164,6 +165,18 @@ def candidate_from_rolling_24h(candles: Iterable[dict[str, Any]], *,
     window = [(ts, low) for ts, low in parsed if start_ms <= ts <= end_ms]
     if not window:
         raise ValueError("no candles found in the requested 24h window")
+    if interval_ms <= 0:
+        raise ValueError("interval_ms must be positive")
+    if parsed[0][0] > start_ms:
+        raise ValueError("insufficient history: candles must cover the full 24h window")
+    if end_ms - parsed[-1][0] > interval_ms + 1_000:
+        raise ValueError("latest candle is too old for the requested as_of_ms")
+    window_timestamps = [ts for ts, _ in window]
+    if window_timestamps[0] - start_ms > interval_ms + 1_000:
+        raise ValueError("missing candle near the start of the 24h window")
+    for previous_ts, current_ts in zip(window_timestamps, window_timestamps[1:]):
+        if current_ts - previous_ts > interval_ms + 1_000:
+            raise ValueError("missing candle gap inside the 24h window")
 
     latest_price = _num(price, 0.0) if price is not None else None
     if latest_price is None:
@@ -178,6 +191,7 @@ def candidate_from_rolling_24h(candles: Iterable[dict[str, Any]], *,
         "window_start_ms": start_ms,
         "as_of_ms": end_ms,
         "candles_in_window": len(window),
+        "expected_interval_ms": interval_ms,
         "lookahead_excluded": True,
     })
     return result
