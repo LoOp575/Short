@@ -5,9 +5,11 @@ No exchange credentials, order execution, or persistent user data are used.
 """
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI, HTTPException
+from fastapi.responses import HTMLResponse
 
 from ari_anomaly import analyze_anomalies
 from ari_gateflow import detect_gateflow
@@ -16,6 +18,12 @@ from ari_engine import (
     analyze_rebound_sideways,
     candidate_from_rolling_24h,
 )
+
+@app.get("/", response_class=HTMLResponse, include_in_schema=False)
+def dashboard() -> HTMLResponse:
+    """Serve the ARI-SAI browser dashboard."""
+    page = Path(__file__).with_name("dashboard.html")
+    return HTMLResponse(page.read_text(encoding="utf-8"))
 
 app = FastAPI(
     title="ARI-SAI API",
