@@ -206,7 +206,7 @@ def detect_gateflow(
                     "sell_spike_3x_median": True,
                     "mfi14_below_30": True,
                     "volume_24h_at_least_1m_usd": True,
-                    "coin_age_at_least_10d": onboard_ts_ms is None or True,
+                    "coin_age_at_least_10d": None if onboard_ts_ms is None else True,
                     "reclaim_buy_at_least_60pct": True,
                     "close_above_spike_close": True,
                     "chase_at_most_1pct": True,
