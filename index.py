@@ -9,6 +9,7 @@ from typing import Any
 
 from fastapi import FastAPI, HTTPException
 
+from ari_anomaly import analyze_anomalies
 from ari_engine import (
     analyze_ari,
     analyze_rebound_sideways,
@@ -70,6 +71,19 @@ def sideways(payload: dict[str, Any]) -> dict[str, Any]:
             vr_threshold=float(payload.get("vr_threshold", 0.86)),
             compression_threshold=float(payload.get("compression_threshold", 0.80)),
         )
+    except (TypeError, ValueError) as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.post("/api/anomaly")
+def anomaly(payload: dict[str, Any]) -> dict[str, Any]:
+    candles = payload.get("candles")
+    if not isinstance(candles, list) or not candles:
+        raise HTTPException(status_code=422, detail="'candles' must be a non-empty array")
+    if len(candles) > 2000:
+        raise HTTPException(status_code=413, detail="maximum 2000 candles per request")
+    try:
+        return analyze_anomalies(candles)
     except (TypeError, ValueError) as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
