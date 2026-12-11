@@ -17,14 +17,15 @@ class AriApiTests(unittest.TestCase):
 
     def test_rebound_endpoint(self):
         start = 1_800_000_000_000
-        candles = [
-            {"timestamp": start, "low": 100.0, "close": 101.0},
-            {"timestamp": start + 60_000, "low": 102.0, "close": 103.0},
-        ]
+        candles = [{
+            "timestamp": start + i * 300_000,
+            "low": 102.0 if i == 288 else 100.0,
+            "close": 103.0,
+        } for i in range(289)]
         response = self.client.post("/api/rebound", json={
             "candles": candles,
             "price": 103.0,
-            "as_of_ms": start + 60_000,
+            "as_of_ms": start + 86_400_000,
         })
         self.assertEqual(response.status_code, 200)
         self.assertTrue(response.json()["passed"])
