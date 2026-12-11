@@ -1,6 +1,6 @@
 import unittest
 
-from ari_engine import analyze_ari, candidate_from_24h_low, candidate_from_rolling_24h, efficiency_ratio, robust_zscore
+from ari_engine import analyze_ari, candidate_from_24h_low, candidate_from_rolling_24h, analyze_rebound_sideways, efficiency_ratio, robust_zscore
 
 
 class AriEngineTests(unittest.TestCase):
@@ -52,6 +52,57 @@ class AriEngineTests(unittest.TestCase):
         candles.append({"timestamp": start + 300_000, "low": 1.0, "close": 101.0})
         result = candidate_from_rolling_24h(candles, price=103.0, as_of_ms=start)
         self.assertAlmostEqual(result["low_24h"], 100.0)
+
+
+    def test_rebound_sideways_pipeline_waits_for_three_percent_event(self):
+        start = 1_800_000_000_000
+        candles = []
+        for i in range(289):
+            close = 100.5 + (0.15 if i % 2 else -0.15)
+            candles.append({
+                "timestamp": start + i * 300_000,
+                "open": close,
+                "high": close + 0.2,
+                "low": close - 0.2,
+                "close": close,
+                "volume": 1000.0,
+            })
+        result = analyze_rebound_sideways(candles, as_of_ms=start + 86_400_000)
+        self.assertEqual(result["state"], "WAITING_FOR_REBOUND")
+        self.assertFalse(result["rebound"]["passed"])
+
+    def test_rebound_sideways_pipeline_confirms_compressed_range(self):
+        import math
+        start = 1_800_000_000_000
+        candles = []
+        previous = 101.0
+        for i in range(289):
+            if i < 260:
+                close = 101.0 + 0.55 * math.sin(i * 0.55)
+                wick = 0.35
+            elif i < 265:
+                close = 101.0 + (i - 260) * 0.6
+                wick = 0.25
+            elif i < 277:
+                close = 104.0
+                wick = 0.08
+            else:
+                close = 104.0 + (0.02 if i % 2 else -0.02)
+                wick = 0.03
+            op = previous
+            candles.append({
+                "timestamp": start + i * 300_000,
+                "open": op,
+                "high": max(op, close) + wick,
+                "low": min(op, close) - wick,
+                "close": close,
+                "volume": 1000.0,
+            })
+            previous = close
+        result = analyze_rebound_sideways(candles, as_of_ms=start + 86_400_000)
+        self.assertTrue(result["rebound"]["passed"])
+        self.assertEqual(result["state"], "SIDEWAYS_CONFIRMED")
+        self.assertFalse(result["sideways"]["multi_scale_1m_used"])
 
     def test_robust_baseline_can_score_current_separately(self):
         baseline = [1.0, 1.1, 0.9, 1.05, 0.95, 1.02, 0.98]
