@@ -10,6 +10,7 @@ from typing import Any
 from fastapi import FastAPI, HTTPException
 
 from ari_anomaly import analyze_anomalies
+from ari_gateflow import detect_gateflow
 from ari_engine import (
     analyze_ari,
     analyze_rebound_sideways,
@@ -19,7 +20,7 @@ from ari_engine import (
 app = FastAPI(
     title="ARI-SAI API",
     version="0.1.0",
-    description="Rebound-to-sideways anomaly research engine.",
+    description="Rebound-to-sideways anomaly research engine with native 15m GateFlow confirmation.",
 )
 
 
@@ -88,6 +89,20 @@ def anomaly(payload: dict[str, Any]) -> dict[str, Any]:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
+@app.post("/api/gateflow")
+def gateflow(payload: dict[str, Any]) -> dict[str, Any]:
+    """Evaluate source-faithful WhaleGlass GateFlow on native 15m candles."""
+    candles = payload.get("candles")
+    if not isinstance(candles, list) or not candles:
+        raise HTTPException(status_code=422, detail="'candles' must be a non-empty array")
+    if len(candles) > 2000:
+        raise HTTPException(status_code=413, detail="maximum 2000 15m candles per request")
+    try:
+        return detect_gateflow(candles, now_ms=payload.get("now_ms"), onboard_ts_ms=payload.get("onboard_ts_ms"), vol24_usd=payload.get("vol24_usd"))
+    except (TypeError, ValueError) as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
 @app.post("/api/scan")
 def scan(payload: dict[str, Any]) -> dict[str, Any]:
     """Run the strategy in order: rebound -> sideways -> anomaly."""
@@ -114,12 +129,21 @@ def scan(payload: dict[str, Any]) -> dict[str, Any]:
                 "anomaly_skipped": True,
                 "reason": "Anomaly scan only runs after rebound and sideways confirmation.",
             }
-        return {
+        result = {
             "state": "SIDEWAYS_WITH_ANOMALY_ANALYSIS",
             "rebound_sideways": stage,
             "anomaly": analyze_anomalies(candles),
             "anomaly_skipped": False,
+            "gateflow": {"status": "NOT_PROVIDED", "detected": False, "timeframe": "15m", "reason": "Provide native closed 15m candles in candles_15m to evaluate GateFlow."},
         }
+        candles_15m = payload.get("candles_15m")
+        if candles_15m is not None:
+            if not isinstance(candles_15m, list) or not candles_15m:
+                raise ValueError("'candles_15m' must be a non-empty array")
+            if len(candles_15m) > 2000:
+                raise HTTPException(status_code=413, detail="maximum 2000 15m candles per request")
+            result["gateflow"] = detect_gateflow(candles_15m, now_ms=payload.get("now_ms"), onboard_ts_ms=payload.get("onboard_ts_ms"), vol24_usd=payload.get("vol24_usd"))
+        return result
     except (TypeError, ValueError) as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
