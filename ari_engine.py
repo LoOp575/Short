@@ -31,6 +31,9 @@ def _clean_candles(candles: Iterable[dict[str, Any]]) -> list[dict[str, float]]:
     for raw in candles:
         row = {key: _num(raw.get(key)) for key in ("open", "high", "low", "close", "volume")}
         row["taker_buy_volume"] = _num(raw.get("taker_buy_volume"), -1.0)
+        for time_key in ("timestamp", "open_time", "time", "close_time"):
+            if raw.get(time_key) is not None:
+                row[time_key] = _num(raw.get(time_key), -1.0)
         if row["close"] <= 0 or row["high"] <= 0 or row["low"] <= 0:
             continue
         if row["high"] < row["low"] or row["volume"] < 0:
@@ -246,7 +249,11 @@ def analyze_rebound_sideways(candles: Iterable[dict[str, Any]], *,
     # The latest 12 candles must occur after the rebound trigger, never before it.
     timed_rows = []
     for row in rows:
-        ts = row.get("timestamp", row.get("open_time", row.get("time")))
+        ts = row.get("close_time")
+        if ts is None:
+            ts = row.get("timestamp", row.get("open_time", row.get("time")))
+            if ts is not None:
+                ts = int(ts) + 299_999
         try:
             timed_rows.append((int(ts), row))
         except (TypeError, ValueError):
@@ -259,12 +266,12 @@ def analyze_rebound_sideways(candles: Iterable[dict[str, Any]], *,
         if ts <= 0 or prior_ts <= 0:
             continue
         window_start = ts - 86_400_000
-        window = [item for stamp, item in timed_rows[:i + 1] if window_start <= stamp <= ts]
+        window = [item for stamp, item in timed_rows[:i + 1] if window_start < stamp <= ts]
         prior_start = prior_ts - 86_400_000
-        prior_window = [item for stamp, item in timed_rows[:i] if prior_start <= stamp <= prior_ts]
+        prior_window = [item for stamp, item in timed_rows[:i] if prior_start < stamp <= prior_ts]
         if not window or not prior_window:
             continue
-        first_ts = int(window[0].get("timestamp", window[0].get("open_time", window[0].get("time"))))
+        first_ts = timed_rows[next(j for j, (stamp, _) in enumerate(timed_rows[:i + 1]) if stamp == window_start or stamp > window_start)][0]
         if first_ts - window_start > interval_ms + 1_000:
             continue
         rolling_low = min(float(item["low"]) for item in window)
