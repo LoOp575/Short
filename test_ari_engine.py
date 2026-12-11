@@ -1,6 +1,6 @@
 import unittest
 
-from ari_engine import analyze_ari, candidate_from_24h_low, efficiency_ratio, robust_zscore
+from ari_engine import analyze_ari, candidate_from_24h_low, candidate_from_rolling_24h, efficiency_ratio, robust_zscore
 
 
 class AriEngineTests(unittest.TestCase):
@@ -22,6 +22,34 @@ class AriEngineTests(unittest.TestCase):
     def test_insufficient_data(self):
         result = analyze_ari([{"open": 1, "high": 1, "low": 1, "close": 1, "volume": 1}] * 10)
         self.assertEqual(result["state"], "INSUFFICIENT_DATA")
+
+
+    def test_rolling_24h_rebound_uses_timestamp_window(self):
+        start = 1_800_000_000_000
+        candles = [
+            {"timestamp": start, "low": 90.0, "close": 91.0},
+            {"timestamp": start + 60_000, "low": 100.0, "close": 102.7},
+            {"timestamp": start + 86_400_000, "low": 99.0, "close": 103.0},
+        ]
+        result = candidate_from_rolling_24h(candles, price=103.0, as_of_ms=start + 86_400_000)
+        self.assertTrue(result["passed"])
+        self.assertAlmostEqual(result["low_24h"], 99.0)
+        self.assertTrue(result["lookahead_excluded"])
+
+    def test_rolling_24h_rejects_unsorted_timestamps(self):
+        candles = [{"timestamp": 2000, "low": 100.0}, {"timestamp": 1000, "low": 99.0}]
+        with self.assertRaises(ValueError):
+            candidate_from_rolling_24h(candles)
+
+    def test_rolling_24h_excludes_future_candles(self):
+        start = 1_800_000_000_000
+        candles = [{"timestamp": start, "low": 100.0, "close": 101.0}, {"timestamp": start + 60_000, "low": 1.0, "close": 101.0}]
+        result = candidate_from_rolling_24h(candles, price=103.0, as_of_ms=start)
+        self.assertAlmostEqual(result["low_24h"], 100.0)
+
+    def test_robust_baseline_can_score_current_separately(self):
+        baseline = [1.0, 1.1, 0.9, 1.05, 0.95, 1.02, 0.98]
+        self.assertGreater(robust_zscore(baseline, 3.0), 1.0)
 
     def test_valid_result_shape(self):
         candles = []
