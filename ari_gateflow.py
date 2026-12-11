@@ -1,7 +1,7 @@
 """WhaleGlass GateFlow port for native 15m candles.
 
 Source: WhaleGlass src/lib/market/gateflow.ts at commit
-ece8256b3377b3f045cf3b156a66326fb1d5171f.
+0a247bbceb27921bc81423185e3c056edcc78b84.
 This module is a deterministic research detector. It does not fetch data,
 persist alerts, or execute trades.
 """
@@ -14,7 +14,7 @@ from typing import Any, Iterable
 SOURCE = {
     "repository": "LoOp575/whaleglass",
     "path": "src/lib/market/gateflow.ts",
-    "commit": "ece8256b3377b3f045cf3b156a66326fb1d5171f",
+    "commit": "0a247bbceb27921bc81423185e3c056edcc78b84",
 }
 INTERVAL_MS = 15 * 60 * 1000
 STATS_WIN = 96
