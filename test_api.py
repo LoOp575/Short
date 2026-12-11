@@ -61,6 +61,24 @@ class AriApiTests(unittest.TestCase):
         })
         self.assertEqual(response.status_code, 422)
 
+
+    def test_anomaly_endpoint_returns_flow_and_cvd(self):
+        start = 1_800_000_000_000
+        candles = [{
+            "timestamp": start + i * 300_000,
+            "open": 100.0, "high": 100.2, "low": 99.8, "close": 100.0,
+            "volume": 100.0, "taker_buy_volume": 52.0,
+            "quote_volume": 10_000.0,
+        } for i in range(40)]
+        candles[-1]["volume"] = 1000.0
+        candles[-1]["taker_buy_volume"] = 900.0
+        candles[-1]["quote_volume"] = 100_000.0
+        response = self.client.post("/api/anomaly", json={"candles": candles})
+        self.assertEqual(response.status_code, 200)
+        body = response.json()
+        self.assertIn("15m", body["cvd"]["imbalance"])
+        self.assertTrue(body["taker_flow"]["is_outlier"])
+
     def test_analyze_rejects_missing_candles(self):
         response = self.client.post("/api/analyze", json={})
         self.assertEqual(response.status_code, 422)
