@@ -101,4 +101,4 @@ flow from candle direction.
   missing. This is research output only; no market-data fetching or trading.
 
 Source snapshot: WhaleGlass `src/lib/market/gateflow.ts`,
-commit `ece8256b3377b3f045cf3b156a66326fb1d5171f`.
+commit `0a247bbceb27921bc81423185e3c056edcc78b84`.
