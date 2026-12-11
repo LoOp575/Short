@@ -20,6 +20,7 @@ class MarketScannerTests(unittest.TestCase):
         candles = parse_binance_klines(raw, 300_000, now_ms=now)
         self.assertEqual(len(candles), 2)
         self.assertEqual(candles[-1]["timestamp"], now - 300_000)
+        self.assertEqual(candles[-1]["close_time"], now - 1)
         self.assertEqual(candles[-1]["taker_buy_volume"], 70.0)
         self.assertEqual(candles[-1]["quote_volume"], 1296.0)
 
@@ -34,6 +35,17 @@ class MarketScannerTests(unittest.TestCase):
         ]
         result = market_universe(10)
         self.assertEqual([row["symbol"] for row in result], ["ETHUSDT", "BTCUSDT"])
+
+    @patch("market_scanner._get_json")
+    def test_market_universe_prioritizes_rebound_candidates_not_only_volume(self, get_json):
+        get_json.return_value = [
+            {"symbol": "BTCUSDT", "quoteVolume": "90000000", "lastPrice": "110", "lowPrice": "100", "priceChangePercent": "10"},
+            {"symbol": "ALTUSDT", "quoteVolume": "1000000", "lastPrice": "103.1", "lowPrice": "100", "priceChangePercent": "2"},
+            {"symbol": "ETHUSDT", "quoteVolume": "50000000", "lastPrice": "102", "lowPrice": "100", "priceChangePercent": "1"},
+        ]
+        result = market_universe(2)
+        self.assertEqual([row["symbol"] for row in result], ["ALTUSDT", "ETHUSDT"])
+        self.assertAlmostEqual(result[0]["ticker_rebound_from_24h_low_pct"], 3.1)
 
     def test_market_scan_endpoint_rejects_invalid_limit(self):
         client = TestClient(app)
