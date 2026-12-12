@@ -11,7 +11,7 @@ ARI-SAI v2 is an event-driven crypto market research engine. Its primary job is 
 4. Scan the sideways range for abnormal volume, taker pressure, multi-scale CVD, absorption hypotheses, VWAP behavior and sell-spike/reclaim patterns.
 5. Freeze the first confirmed post-rebound sideways range and monitor only later closed candles for range breaks, failed breaks and structural reversals.
 6. Interpret evidence as one of:
-   `HEALTHY_SIDEWAYS`, `ACCUMULATION`, `DISTRIBUTION`, `ABNORMAL_VOLUME`, `SELL_ABSORPTION`, `BUY_ABSORPTION`, `BREAKOUT_CONFIRMED`, `REVERSAL_CONFIRMED`, or `UNRESOLVED`.
+   `HEALTHY_SIDEWAYS`, `POSSIBLE_ACCUMULATION`, `POSSIBLE_DISTRIBUTION`, `ABNORMAL_VOLUME_OR_FLOW`, `MIXED_UNCERTAIN`, or `UNRESOLVED`; post-sideways states are emitted by the separate monitor.
 7. Track subsequent outcomes and evaluate chronologically with fees, spread and slippage.
 
 A +3% rebound is a **candidate event**, not an entry signal. Absorption is a hypothesis, not proof of hidden orders. No live order execution is part of this research stage.
