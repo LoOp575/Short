@@ -195,7 +195,7 @@ def classify_behavior(
         base["state"] = "ABNORMAL_VOLUME_OR_FLOW"
         base["reason_codes"].append("ACTIVITY_ANOMALY_WITHOUT_ABSORPTION_CONFIRMATION")
         base["interpretation"] = "Aktivitas volume atau taker flow tidak biasa, tetapi bukti belum cukup untuk menyebut akumulasi/distribusi."
-    elif cvd_direction == "MIXED" and absorption_side == "NONE":
+    elif cvd_direction == "MIXED" and absorption_side == "NONE" and not gate_detected and not activity_flags and not flow.get("is_outlier"):
         base["state"] = "HEALTHY_SIDEWAYS"
         base["reason_codes"].append("SIDEWAYS_WITHOUT_DETECTED_DIRECTIONAL_ANOMALY")
         base["interpretation"] = "Konsolidasi terkonfirmasi, flow lintas horizon campuran, dan tidak ada anomali/absorpsi terdeteksi pada sampel ini."
