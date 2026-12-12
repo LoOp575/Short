@@ -319,6 +319,10 @@ def _scan_one(ticker: dict[str, Any]) -> dict[str, Any]:
                                     "oi_flow_source": stage3_inputs["oi_flow"]["source"],
                                     "liquidation_map_source": map_data["source"],
                                     "liquidation_map_as_of_ms": map_data["as_of_ms"],
+                                    "liquidation_map_quote_asset": map_data["quote_asset"],
+                                    "liquidation_map_estimate_type": map_data.get("estimate_type", "PROVIDER_REPORTED"),
+                                    "liquidation_map_provider": map_data.get("provider", map_data["source"]),
+                                    "liquidation_map_bin_count": map_data.get("bin_count"),
                                     "baseline_anchor": "last_fully_closed_utc_1d_candle",
                                     "baseline_candle_open_ms": int(stage3_candles[-1]["timestamp"]),
                                 },
@@ -346,7 +350,7 @@ def _scan_one(ticker: dict[str, Any]) -> dict[str, Any]:
                         "required_inputs": [
                             "SpotFlow dari Binance Spot taker-buy quote flow",
                             "OIFlow dari perubahan open interest value Binance USD-M",
-                            "ShortLiqAbove dan LongLiqBelow dari liquidation map dengan notional USDT",
+                            "ShortLiqAbove dan LongLiqBelow dari CoinBoss liquidation map, USD model-estimated notional",
                             "Lambda hasil kalibrasi historis walk-forward",
                         ],
                     }
