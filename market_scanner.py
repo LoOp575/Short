@@ -17,6 +17,7 @@ from ari_anomaly import analyze_anomalies
 from ari_engine import analyze_rebound_sideways, candles_after_event
 from ari_gateflow import detect_gateflow
 from ari_lifecycle import build_event_lifecycle
+from ari_classifier import classify_behavior
 
 BASE_URL = "https://api.binance.com"
 STABLE_BASES = {
@@ -151,6 +152,7 @@ def _scan_one(ticker: dict[str, Any]) -> dict[str, Any]:
             "state": stage.get("state", "UNRESOLVED"),
             "rebound_sideways": stage,
             "anomaly": None,
+            "behavior": classify_behavior(stage),
             "gateflow": {"status": "SKIPPED", "detected": False, "reason": "Waiting for sideways confirmation."},
             "candles_5m": len(candles_5m),
             "candles_15m": 0,
@@ -165,6 +167,7 @@ def _scan_one(ticker: dict[str, Any]) -> dict[str, Any]:
         event_ts = event.get("timestamp_ms")
         if not event_ts:
             result["anomaly"] = {"state": "EVENT_TIMESTAMP_MISSING", "reason": "Anomaly analysis is blocked because the rebound event has no timestamp."}
+            result["behavior"] = classify_behavior(stage, result["anomaly"], result["gateflow"])
             result["gateflow"] = {"status": "EVENT_TIMESTAMP_MISSING", "detected": False, "reason": "GateFlow requires the same confirmed rebound event timestamp."}
             return result
 
@@ -188,6 +191,7 @@ def _scan_one(ticker: dict[str, Any]) -> dict[str, Any]:
             result["gateflow"]["event_timestamp_ms"] = int(event_ts)
         else:
             result["gateflow"] = {"status": "WAITING_FOR_POST_REBOUND_HISTORY", "detected": False, "timeframe": "15m", "analysis_window": "fully_post_rebound_native_15m", "event_timestamp_ms": int(event_ts), "available_closed_candles": len(post_event_15m), "required_closed_candles": 101, "reason": "GateFlow needs its full native 15m prior baseline after the rebound event. Earlier candles are not borrowed."}
+        result["behavior"] = classify_behavior(stage, result.get("anomaly"), result.get("gateflow"))
         result["event_lifecycle"] = build_event_lifecycle(
             symbol, stage, anomaly=result.get("anomaly"),
             gateflow=result.get("gateflow"), observed_at_ms=int(time.time() * 1000)
@@ -233,6 +237,9 @@ def scan_market(limit: int = 20) -> dict[str, Any]:
                 if ((row.get("rebound_sideways") or {}).get("rebound") or {}).get("passed")
             ),
             "sideways_confirmed": sum(1 for row in results if row.get("state") == "SIDEWAYS_CONFIRMED"),
+            "behavior_classified": sum(1 for row in results if (row.get("behavior") or {}).get("state") not in (None, "UNRESOLVED")),
+            "possible_accumulation": sum(1 for row in results if (row.get("behavior") or {}).get("state") == "POSSIBLE_ACCUMULATION"),
+            "possible_distribution": sum(1 for row in results if (row.get("behavior") or {}).get("state") == "POSSIBLE_DISTRIBUTION"),
             "gateflow_detected": sum(1 for row in results if (row.get("gateflow") or {}).get("detected")),
             "errors": sum(1 for row in results if row.get("state") == "SCAN_ERROR"),
         },
