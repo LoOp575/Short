@@ -218,6 +218,10 @@ def _scan_one(ticker: dict[str, Any]) -> dict[str, Any]:
                     now_ms=int(time.time() * 1000),
                 )
                 if result["stage2"].get("forward_to_stage3") is True:
+                    result["candles_1d_chart"] = [
+                        {key: candle[key] for key in ("timestamp", "open", "high", "low", "close")}
+                        for candle in candles_1d[-30:]
+                    ]
                     result["stage3"] = {
                         "stage": 3,
                         "model": "ARI-Stage3-GT-Liquidity-GBM",
