@@ -1,7 +1,8 @@
 import unittest
 from unittest.mock import patch
+from urllib.error import HTTPError
 
-from market_scanner import market_universe, parse_binance_klines, _scan_one
+from market_scanner import market_universe, parse_binance_klines, _scan_one, _get_futures_json, MarketDataError
 from ari_engine import analyze_rebound_sideways, candidate_from_rolling_24h
 from index import app
 from fastapi.testclient import TestClient
@@ -24,6 +25,35 @@ class MarketScannerTests(unittest.TestCase):
         self.assertEqual(candles[-1]["close_time"], now - 1)
         self.assertEqual(candles[-1]["taker_buy_volume"], 70.0)
         self.assertEqual(candles[-1]["quote_volume"], 1296.0)
+
+    def test_futures_request_retries_http_429(self):
+        class Response:
+            def __enter__(self):
+                return self
+            def __exit__(self, exc_type, exc, tb):
+                return False
+            def read(self):
+                return b'{"ok":true}'
+
+        rate_limit = HTTPError(
+            "https://fapi.binance.com/test", 429, "Too Many Requests",
+            {"Retry-After": "0.25"}, None,
+        )
+        with patch("market_scanner.urlopen", side_effect=[rate_limit, Response()]) as request:
+            with patch("market_scanner.time.sleep") as sleep:
+                result = _get_futures_json("/test")
+        self.assertTrue(result["ok"])
+        self.assertEqual(request.call_count, 2)
+        sleep.assert_called_once_with(0.25)
+
+    def test_futures_request_does_not_retry_binance_http_418(self):
+        banned = HTTPError(
+            "https://fapi.binance.com/test", 418, "I'm a teapot", {}, None,
+        )
+        with patch("market_scanner.urlopen", side_effect=banned) as request:
+            with self.assertRaisesRegex(MarketDataError, "HTTP 418"):
+                _get_futures_json("/test")
+        request.assert_called_once()
 
     @patch("market_scanner._get_futures_json")
     def test_market_universe_uses_all_trading_usdt_perpetuals(self, get_json):
