@@ -349,7 +349,7 @@ def analyze_rebound_sideways(candles: Iterable[dict[str, Any]], *,
     event_index = event_indices[-1]
     post_rebound = rows[event_index:]
     event_timestamp = timed_rows[event_index][0]
-    if len(post_rebound) < 12:
+    if len(post_rebound) < 17:
         return {
             "state": "REBOUND_ACTIVE",
             "rebound": rebound,
@@ -358,9 +358,9 @@ def analyze_rebound_sideways(candles: Iterable[dict[str, Any]], *,
                 "status": "POST_REBOUND_OBSERVATION",
                 "timestamp_ms": event_timestamp,
                 "closed_candles_after_trigger": max(0, len(post_rebound) - 1),
-                "required_closed_candles": 12,
+                "required_closed_candles_after_trigger": 16,
             },
-            "reason": "Rebound is confirmed; waiting for at least 12 closed post-rebound candles before testing consolidation.",
+            "reason": "Rebound is confirmed; waiting for 16 closed candles after the rebound trigger before testing consolidation.",
         }
 
     closes = [row["close"] for row in post_rebound]
