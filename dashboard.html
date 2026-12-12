@@ -183,6 +183,8 @@ function renderStage1MarketChart(root,row){
  cdsiHead.append(cdsiTitle,state);cdsi.append(cdsiHead);
  const svg=svgElement("svg",{viewBox:"0 0 900 190",class:"cdsi-svg",role:"img","aria-label":"Panel oscillator CDSI skala nol sampai seratus, menunggu seri data terverifikasi"});
  const left=48,right=882,top=12,bottom=160;
+ const zones=[{low:80,high:100,color:"#16a36a",label:"STRONG"},{low:60,high:80,color:"#2378a8",label:"POSITIVE"},{low:40,high:60,color:"#64748b",label:"NEUTRAL"},{low:20,high:40,color:"#b7791f",label:"WEAK"},{low:0,high:20,color:"#a83d4b",label:"RISK"}];
+ zones.forEach(zone=>{const y=bottom-(zone.high/100)*(bottom-top),h=((zone.high-zone.low)/100)*(bottom-top);svg.append(svgElement("rect",{x:left,y,width:right-left,height:h,fill:zone.color,"fill-opacity":0.09}));const label=svgElement("text",{x:right-5,y:y+h/2+3,"text-anchor":"end",fill:zone.color,"fill-opacity":0.8,"font-size":9});label.textContent=zone.label;svg.append(label)});
  [0,20,40,60,80,100].forEach(value=>{
   const y=bottom-(value/100)*(bottom-top);
   svg.append(svgElement("line",{x1:left,y1:y,x2:right,y2:y,stroke:"#314152","stroke-width":1,"stroke-dasharray":value===0||value===100?"0":"4 5"}));
