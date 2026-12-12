@@ -299,13 +299,27 @@ def analyze_rebound_sideways(candles: Iterable[dict[str, Any]], *,
     # Anchor all rolling windows to the latest fully closed candle. The live
     # ticker price is still used for the current rebound percentage.
     latest_closed_ms = timed_rows[-1][0]
-    rebound = candidate_from_rolling_24h(
-        raw_rows,
-        price=latest_price,
-        as_of_ms=as_of_ms if as_of_ms is not None else latest_closed_ms,
-        min_rebound_pct=min_rebound_pct,
-        interval_ms=interval_ms,
-    )
+    try:
+        rebound = candidate_from_rolling_24h(
+            raw_rows,
+            price=latest_price,
+            as_of_ms=as_of_ms if as_of_ms is not None else latest_closed_ms,
+            min_rebound_pct=min_rebound_pct,
+            interval_ms=interval_ms,
+        )
+    except ValueError as exc:
+        reason = str(exc)
+        if any(marker in reason for marker in (
+            "insufficient history", "missing candle", "no candles found",
+        )):
+            return {
+                "state": "INSUFFICIENT_DATA",
+                "reason": reason,
+                "usable_candles": len(rows),
+                "required_candles": required_candles,
+                "timeframe_interval_ms": interval_ms,
+            }
+        raise
 
     event_indices = []
     for i in range(bars_per_day, len(timed_rows)):
