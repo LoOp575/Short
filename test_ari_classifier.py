@@ -47,6 +47,13 @@ class BehaviorClassifierTests(unittest.TestCase):
         )
         self.assertEqual(result["state"], "ABNORMAL_VOLUME_OR_FLOW")
 
+    def test_absorption_flag_without_flow_corroboration_is_not_abnormal_volume(self):
+        result = classify_behavior(
+            sideways_stage(),
+            evidence(cvd="MIXED", absorption="BUY", flags=["POSSIBLE_BUY_ABSORPTION"]),
+        )
+        self.assertEqual(result["state"], "MIXED_UNCERTAIN")
+
     def test_healthy_sideways_requires_mixed_flow_and_no_detected_anomaly(self):
         result = classify_behavior(sideways_stage(), evidence())
         self.assertEqual(result["state"], "HEALTHY_SIDEWAYS")
