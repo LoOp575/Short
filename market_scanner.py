@@ -62,16 +62,41 @@ def _get_json(path: str, params: dict[str, Any] | None = None) -> Any:
 
 
 def _get_futures_json(path: str, params: dict[str, Any] | None = None) -> Any:
+    """Fetch Futures data with bounded retry for transient rate/server errors."""
     query = "?" + urlencode(params) if params else ""
-    request = Request(
-        BASE_URL + path + query,
-        headers={"Accept": "application/json", "User-Agent": USER_AGENT},
-    )
-    try:
-        with urlopen(request, timeout=10) as response:
-            return json.loads(response.read().decode("utf-8"))
-    except (HTTPError, URLError, TimeoutError, json.JSONDecodeError) as exc:
-        raise MarketDataError(f"Binance USD-M Futures request failed: {exc}") from exc
+    url = BASE_URL + path + query
+    for attempt in range(3):
+        request = Request(
+            url,
+            headers={"Accept": "application/json", "User-Agent": USER_AGENT},
+        )
+        try:
+            with urlopen(request, timeout=12) as response:
+                return json.loads(response.read().decode("utf-8"))
+        except HTTPError as exc:
+            # HTTP 418 is Binance's IP-ban response. Repeating immediately only
+            # increases pressure, so surface it clearly instead of retrying.
+            if exc.code == 418:
+                raise MarketDataError(
+                    "Binance USD-M Futures rate protection returned HTTP 418; "
+                    "the scan was throttled. Retry after the exchange cool-down."
+                ) from exc
+            retryable = exc.code == 429 or exc.code in (500, 502, 503, 504)
+            if not retryable or attempt == 2:
+                raise MarketDataError(
+                    f"Binance USD-M Futures request failed: HTTP {exc.code}"
+                ) from exc
+            retry_after = exc.headers.get("Retry-After") if exc.headers else None
+            try:
+                delay = min(max(float(retry_after), 0.25), 8.0) if retry_after else (0.5 * (2 ** attempt))
+            except (TypeError, ValueError):
+                delay = 0.5 * (2 ** attempt)
+            time.sleep(delay)
+        except (URLError, TimeoutError, json.JSONDecodeError) as exc:
+            if attempt == 2:
+                raise MarketDataError(f"Binance USD-M Futures request failed: {exc}") from exc
+            time.sleep(0.5 * (2 ** attempt))
+    raise MarketDataError("Binance USD-M Futures request exhausted retries")
 
 
 def market_universe() -> list[dict[str, Any]]:
@@ -179,21 +204,33 @@ def _fetch_candles(symbol: str, interval: str, limit: int, interval_ms: int) -> 
 def _scan_one(ticker: dict[str, Any]) -> dict[str, Any]:
     symbol = ticker["symbol"]
     try:
-        # 576 x 5m candles provide 48h: 24h for the rolling-low
-        # calculation plus the prior 24h in which the rebound event may have begun.
-        candles_5m = _fetch_candles(symbol, "5m", 576, 300_000)
-        if len(candles_5m) < 576:
+        # Native 15m candles provide >48h of closed history with fewer
+        # requests/data points than the previous 5m-only implementation.
+        # 220 bars cover 55h; 204 valid bars are the minimum for two full
+        # 24h windows plus post-trigger consolidation observation.
+        stage_interval_ms = 900_000
+        candles_stage1 = _fetch_candles(symbol, "15m", 220, stage_interval_ms)
+        required_stage1_candles = 2 * (86_400_000 // stage_interval_ms) + 12
+        if len(candles_stage1) < required_stage1_candles:
             return {
                 **ticker, "state": "INSUFFICIENT_DATA",
-                "reason": "Not enough closed 5m candles for 48h event history and a complete rolling 24h low.",
-                "rebound_sideways": None, "anomaly": None, "behavior": classify_behavior(None), "gateflow": None,
+                "reason": (
+                    f"Closed 15m history is incomplete: {len(candles_stage1)} available, "
+                    f"{required_stage1_candles} required for full 48h event history."
+                ),
+                "required_candles": required_stage1_candles,
+                "usable_candles": len(candles_stage1),
+                "timeframe": "15m",
+                "rebound_sideways": None, "anomaly": None,
+                "behavior": classify_behavior(None), "gateflow": None,
             }
 
         stage = analyze_rebound_sideways(
-            candles_5m,
+            candles_stage1,
             price=ticker["last_price"],
-            as_of_ms=int(time.time() * 1000),
+            as_of_ms=int(candles_stage1[-1]["close_time"]),
             min_rebound_pct=3.0,
+            interval_ms=stage_interval_ms,
         )
         result: dict[str, Any] = {
             **ticker,
@@ -201,10 +238,14 @@ def _scan_one(ticker: dict[str, Any]) -> dict[str, Any]:
             "rebound_sideways": stage,
             "anomaly": None,
             "behavior": classify_behavior(stage),
-            "post_sideways": monitor_post_sideways(candles_5m, stage),
+            "post_sideways": {
+                "state": "WAITING_FOR_SIDEWAYS_CONFIRMATION",
+                "reason": "The post-sideways monitor starts only after Stage 1 confirms consolidation.",
+            },
             "gateflow": {"status": "SKIPPED", "detected": False, "reason": "Waiting for sideways confirmation."},
-            "candles_5m": len(candles_5m),
-            "candles_15m": 0,
+            "candles_5m": 0,
+            "candles_15m": len(candles_stage1),
+            "stage1_timeframe": "15m",
             "stage2": {
                 "stage": 2,
                 "decision": "NOT_ELIGIBLE_STAGE1",
@@ -420,7 +461,7 @@ def _scan_one(ticker: dict[str, Any]) -> dict[str, Any]:
             result["memory"] = persist_scan_event(
                 symbol=symbol, stage=stage, lifecycle=result["event_lifecycle"],
                 behavior=result.get("behavior"), monitor=result.get("post_sideways"),
-                gateflow=result.get("gateflow"), candles=candles_5m,
+                gateflow=result.get("gateflow"), candles=candles_stage1,
                 observed_at_ms=int(time.time() * 1000),
             )
             return result
@@ -433,6 +474,9 @@ def _scan_one(ticker: dict[str, Any]) -> dict[str, Any]:
             result["behavior"] = classify_behavior(stage, result["anomaly"], result["gateflow"])
             return result
 
+        candles_5m = _fetch_candles(symbol, "5m", 300, 300_000)
+        result["candles_5m"] = len(candles_5m)
+        result["post_sideways"] = monitor_post_sideways(candles_5m, stage)
         post_event_5m = candles_after_event(candles_5m, int(event_ts), 300_000)
         result["anomaly_window"] = {"scope": "strictly_after_rebound_close", "event_timestamp_ms": int(event_ts), "available_closed_5m_candles": len(post_event_5m), "required_closed_5m_candles": 30}
         if len(post_event_5m) >= 30:
@@ -477,7 +521,7 @@ def scan_market() -> dict[str, Any]:
     started = time.time()
     universe = market_universe()
     results: list[dict[str, Any]] = []
-    with ThreadPoolExecutor(max_workers=10) as pool:
+    with ThreadPoolExecutor(max_workers=3) as pool:
         futures = [pool.submit(_scan_one, ticker) for ticker in universe]
         for future in as_completed(futures):
             results.append(future.result())
@@ -495,7 +539,7 @@ def scan_market() -> dict[str, Any]:
         "exchange": "BINANCE_USDM_FUTURES",
         "market_type": "USDT_PERPETUAL",
         "quote_asset": "USDT",
-        "strategy": "all_USDT_perpetuals -> 24h_low_rebound_3pct -> sideways_5m -> Stage2_CYT_daily_90candle -> Stage3_GT_7d_probability_for_STAGE2_PASS_only -> anomaly_classifier -> GateFlow_15m -> post_sideways_monitor",
+        "strategy": "all_USDT_perpetuals -> rolling_24h_low_rebound_3pct -> sideways_native_15m -> Stage2_CYT_daily_90candle -> Stage3_GT_7d_probability_for_STAGE2_PASS_only -> anomaly_5m_after_confirmation -> GateFlow_15m -> post_sideways_monitor",
         "scanned_at_ms": int(time.time() * 1000),
         "duration_ms": int((time.time() - started) * 1000),
         "summary": {
