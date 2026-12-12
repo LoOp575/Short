@@ -198,7 +198,7 @@ class AriEngineTests(unittest.TestCase):
     def test_rebound_sideways_pipeline_supports_native_15m_candles(self):
         start = 1_800_000_000_000
         candles = []
-        for i in range(110):
+        for i in range(115):
             if i < 96:
                 close = 101.0
                 low, high = 100.0, 101.2
