@@ -55,7 +55,7 @@ The terminal return of each path is classified using a required, configurable ab
 - Sideway: terminal return is strictly between -band and +band.
 - Dump: terminal return <= -band.
 
-The three buckets are mutually exclusive and exhaustive, so their empirical probabilities sum to 100%. GT README does not specify the band. If `ARI_STAGE3_SCENARIO_BAND_PCT` is not set, ARI derives a descriptive one-standard-deviation band from historical overlapping seven-day log returns. This is labelled as a derived, non-production parameter, not as a GT-published constant.
+The three buckets are mutually exclusive and exhaustive, so their empirical probabilities sum to 100%. GT README does not specify the band. If `ARI_STAGE3_SCENARIO_BAND_PCT` is not set, ARI derives a descriptive one-standard-deviation band from historical overlapping seven-day simple returns. This is labelled as a derived, non-production parameter, not as a GT-published constant.
 
 ### 6. Expected Value
 
