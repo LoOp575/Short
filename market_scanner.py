@@ -81,6 +81,13 @@ def _get_futures_json(path: str, params: dict[str, Any] | None = None) -> Any:
                 # Binance 418/429 can be host-specific. Move to the documented
                 # alternate Futures hostname before declaring the whole scan down.
                 if exc.code in (418, 429) and host_index + 1 < len(FUTURES_BASE_URLS):
+                    if exc.code == 429:
+                        retry_after = exc.headers.get("Retry-After") if exc.headers else None
+                        try:
+                            delay = min(max(float(retry_after), 0.25), 8.0) if retry_after else 0.5
+                        except (TypeError, ValueError):
+                            delay = 0.5
+                        time.sleep(delay)
                     break
                 retryable = exc.code == 429 or exc.code in (500, 502, 503, 504)
                 if not retryable or attempt == 2:
