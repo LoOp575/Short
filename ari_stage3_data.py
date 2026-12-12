@@ -162,6 +162,95 @@ def fetch_oi_flow(symbol: str, *, now_ms: int | None = None, history_days: int =
     }
 
 
+def fetch_coinboss_liquidation_notionals(symbol: str, *, now_ms: int | None = None) -> dict:
+    """Aggregate CoinBoss model-estimated USD liquidation notional by side.
+
+    CoinBoss exposes 200 price bins. Bins below current price are long
+    liquidation estimates; bins at/above current price are short estimates.
+    This is explicitly MODEL_ESTIMATED data, not exchange-reported positions.
+    """
+    normalized = str(symbol).upper().strip()
+    if not normalized.endswith("USDT") or len(normalized) <= 4:
+        raise Stage3AdapterError("CoinBoss adapter requires a USDT perpetual symbol")
+    base_symbol = normalized[:-4]
+    payload = _get_json("https://www.coinboss.com/api", "/liq-map", {
+        "symbol": base_symbol, "range": "1d",
+    })
+    if not isinstance(payload, dict):
+        raise Stage3AdapterError("CoinBoss liquidation map response must be a JSON object")
+    if payload.get("success") is False:
+        raise Stage3AdapterError("CoinBoss reports liquidation map unavailable")
+    data = payload.get("data", payload)
+    if not isinstance(data, dict):
+        raise Stage3AdapterError("CoinBoss liquidation map data must be an object")
+    returned_symbol = str(data.get("symbol", "")).upper().strip()
+    if returned_symbol != normalized:
+        raise Stage3AdapterError(
+            f"CoinBoss symbol mismatch: expected {normalized}, received {returned_symbol or 'missing'}"
+        )
+    updated_at = int(_finite(data.get("updatedAt"), "CoinBoss updatedAt"))
+    now = int(now_ms if now_ms is not None else time.time() * 1000)
+    try:
+        max_age = int(os.getenv("ARI_STAGE3_LIQUIDATION_MAP_MAX_AGE_MS", "1800000"))
+    except ValueError:
+        raise Stage3AdapterError("ARI_STAGE3_LIQUIDATION_MAP_MAX_AGE_MS must be an integer") from None
+    if max_age <= 0:
+        raise Stage3AdapterError("ARI_STAGE3_LIQUIDATION_MAP_MAX_AGE_MS must be positive")
+    age = now - updated_at
+    if age < 0 or age > max_age:
+        raise Stage3AdapterError("CoinBoss liquidation map is stale or timestamp is in the future")
+    current_price = _finite(data.get("currentPrice"), "CoinBoss currentPrice")
+    if current_price <= 0:
+        raise Stage3AdapterError("CoinBoss currentPrice must be positive")
+    bins = data.get("bins")
+    if not isinstance(bins, list) or len(bins) < 2:
+        raise Stage3AdapterError("CoinBoss liquidation map has insufficient price bins")
+    short_total = 0.0
+    long_total = 0.0
+    valid_bins = 0
+    for item in bins:
+        if not isinstance(item, dict):
+            continue
+        price = _finite(item.get("price"), "CoinBoss bin price")
+        side = str(item.get("side", "")).lower()
+        if side not in ("long", "short"):
+            raise Stage3AdapterError("CoinBoss bin side must be long or short")
+        if side == "long" and price >= current_price:
+            raise Stage3AdapterError("CoinBoss long liquidation bin is not below current price")
+        if side == "short" and price < current_price:
+            raise Stage3AdapterError("CoinBoss short liquidation bin is below current price")
+        amount = item.get("total")
+        if amount is None:
+            tiers = item.get("tiers")
+            if not isinstance(tiers, dict):
+                raise Stage3AdapterError("CoinBoss bin is missing total liquidation notional")
+            amount = sum(_finite(value, "CoinBoss tier notional") for value in tiers.values())
+        amount = _finite(amount, "CoinBoss bin total")
+        if amount < 0:
+            raise Stage3AdapterError("CoinBoss bin total cannot be negative")
+        if side == "short":
+            short_total += amount
+        else:
+            long_total += amount
+        valid_bins += 1
+    if valid_bins < 2 or short_total + long_total <= 0:
+        raise Stage3AdapterError("CoinBoss liquidation map has no usable long/short notionals")
+    return {
+        "short_liq_above": short_total,
+        "long_liq_below": long_total,
+        "quote_asset": "USD",
+        "as_of_ms": updated_at,
+        "age_ms": age,
+        "last_price": current_price,
+        "source": "COINBOSS_LIQ_MAP_1D",
+        "provider": "CoinBoss",
+        "estimate_type": "MODEL_ESTIMATED",
+        "unit": "USD_MODEL_ESTIMATED_NOTIONAL",
+        "bin_count": valid_bins,
+        "range": "1d",
+    }
+
+
 def fetch_liquidation_notionals(symbol: str, *, now_ms: int | None = None) -> dict:
     """Read a provider-neutral liquidation-map adapter contract.
 
@@ -170,7 +259,7 @@ def fetch_liquidation_notionals(symbol: str, *, now_ms: int | None = None) -> di
       {
         "short_liq_above": <same-quote-currency notional>,
         "long_liq_below": <same-quote-currency notional>,
-        "quote_asset": "USDT",
+        "quote_asset": quote_asset,
         "as_of_ms": <unix milliseconds>,
         "last_price": <optional number>
       }
@@ -181,7 +270,7 @@ def fetch_liquidation_notionals(symbol: str, *, now_ms: int | None = None) -> di
     """
     template = os.getenv("ARI_STAGE3_LIQUIDATION_MAP_URL", "").strip()
     if not template:
-        raise Stage3AdapterError("ARI_STAGE3_LIQUIDATION_MAP_URL is not configured")
+        return fetch_coinboss_liquidation_notionals(symbol, now_ms=now_ms)
     try:
         url = template.format(symbol=quote(symbol, safe=""))
     except (KeyError, ValueError):
@@ -202,8 +291,9 @@ def fetch_liquidation_notionals(symbol: str, *, now_ms: int | None = None) -> di
     data = payload.get("data", payload)
     if not isinstance(data, dict):
         raise Stage3AdapterError("Liquidation map response data must be an object")
-    if str(data.get("quote_asset", "")).upper() != "USDT":
-        raise Stage3AdapterError("Liquidation map must explicitly declare quote_asset=USDT")
+    quote_asset = str(data.get("quote_asset", "")).upper()
+    if quote_asset not in ("USD", "USDT"):
+        raise Stage3AdapterError("Liquidation map must explicitly declare quote_asset=USD or USDT")
     short_value = _finite(data.get("short_liq_above"), "short_liq_above")
     long_value = _finite(data.get("long_liq_below"), "long_liq_below")
     if short_value < 0 or long_value < 0 or short_value + long_value <= 0:
@@ -227,7 +317,8 @@ def fetch_liquidation_notionals(symbol: str, *, now_ms: int | None = None) -> di
         "age_ms": age,
         "last_price": data.get("last_price"),
         "source": data.get("source", "CONFIGURED_LIQUIDATION_MAP_PROVIDER"),
-        "unit": "USDT_NOTIONAL",
+        "unit": f"{quote_asset}_NOTIONAL",
+        "estimate_type": str(data.get("estimate_type", "PROVIDER_REPORTED")),
     }
 
 
