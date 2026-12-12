@@ -2,7 +2,8 @@
 
 Discovers every eligible USDT perpetual contract, then analyzes all pairs
 whose live 24h ticker shows at least a 3% rebound from its 24h low.
-Only closed native 5m/15m candles are passed into the research engines.
+Only closed native 5m/15m candles are passed into the intraday engines; Stage 2 uses
+90 closed native 1d candles after Stage 1 sideways confirmation.
 """
 from __future__ import annotations
 
