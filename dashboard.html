@@ -129,7 +129,7 @@ function selectRow(row){
  if(ev.length)reviewList(root,ev.map(x=>x.source+": "+x.meaning));
  if(behavior.post_sideways_monitoring?.implemented===false)reviewLine(root,"Breakout/reversal belum diklasifikasikan: "+behavior.post_sideways_monitoring.reason);
  const h4=document.createElement("h3");h4.textContent="5. Kesimpulan dan risiko";root.append(h4);
- let conclusion=row.state==="SIDEWAYS_CONFIRMED"?"Kandidat rebound + sideways. Tunggu bukti lanjutan; belum ada konfirmasi arah.":row.state==="REBOUND_ACTIVE"?"Rebound aktif, konsolidasi belum lengkap. Pantau ulang pada candle tertutup berikutnya.":row.state==="WAITING_FOR_REBOUND"?"Belum memenuhi ambang rebound 3%.":"Belum cukup bukti untuk klasifikasi kuat.";
+ let conclusion=behavior.interpretation||(row.state==="SIDEWAYS_CONFIRMED"?"Kandidat rebound + sideways. Tunggu bukti lanjutan; belum ada konfirmasi arah.":row.state==="REBOUND_ACTIVE"?"Rebound aktif, konsolidasi belum lengkap. Pantau ulang pada candle tertutup berikutnya.":row.state==="WAITING_FOR_REBOUND"?"Belum memenuhi ambang rebound 3%.":"Belum cukup bukti untuk klasifikasi kuat.");
  if(gate.detected)conclusion="GateFlow terdeteksi di atas struktur rebound/sideways. Tetap perlukan validasi risiko dan konfirmasi harga.";
  reviewLine(root,conclusion);
  reviewList(root,["Scanner memakai Binance Spot USDT, bukan Futures.","Analisis memakai candle tertutup 5m dan, jika lolos tahap, native 15m.","VR 5m dan ambang sideways masih referensi provisional, perlu backtest event-conditioned.","Skor/flag bukan probabilitas terkalibrasi, bukan rekomendasi beli/jual.","Data listing age tidak tersedia pada scanner ini, sehingga pemeriksaan umur koin GateFlow dapat dilewati."]);
