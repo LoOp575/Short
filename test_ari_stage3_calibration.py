@@ -37,7 +37,9 @@ class Stage3CalibrationTests(unittest.TestCase):
             }] * 20)
 
     def test_scenario_band_is_derived_from_seven_day_returns(self):
-        closes = [100 * (1.001 ** index) for index in range(100)]
+        closes = [100.0]
+        for index in range(1, 100):
+            closes.append(closes[-1] * (1.001 if index % 2 else 0.999))
         result = derive_scenario_band_pct(closes, horizon_days=7)
         self.assertGreater(result["scenario_band_pct"], 0)
         self.assertEqual(result["method"], "one_standard_deviation_over_7d_log_returns")
