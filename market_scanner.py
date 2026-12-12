@@ -138,7 +138,7 @@ def _scan_one(ticker: dict[str, Any]) -> dict[str, Any]:
             return {
                 **ticker, "state": "INSUFFICIENT_DATA",
                 "reason": "Not enough closed 5m candles for 48h event history and a complete rolling 24h low.",
-                "rebound_sideways": None, "anomaly": None, "gateflow": None,
+                "rebound_sideways": None, "anomaly": None, "behavior": classify_behavior(None), "gateflow": None,
             }
 
         stage = analyze_rebound_sideways(
@@ -167,8 +167,8 @@ def _scan_one(ticker: dict[str, Any]) -> dict[str, Any]:
         event_ts = event.get("timestamp_ms")
         if not event_ts:
             result["anomaly"] = {"state": "EVENT_TIMESTAMP_MISSING", "reason": "Anomaly analysis is blocked because the rebound event has no timestamp."}
-            result["behavior"] = classify_behavior(stage, result["anomaly"], result["gateflow"])
             result["gateflow"] = {"status": "EVENT_TIMESTAMP_MISSING", "detected": False, "reason": "GateFlow requires the same confirmed rebound event timestamp."}
+            result["behavior"] = classify_behavior(stage, result["anomaly"], result["gateflow"])
             return result
 
         post_event_5m = candles_after_event(candles_5m, int(event_ts), 300_000)
@@ -200,7 +200,7 @@ def _scan_one(ticker: dict[str, Any]) -> dict[str, Any]:
     except (MarketDataError, TypeError, ValueError, KeyError) as exc:
         return {
             **ticker, "state": "SCAN_ERROR", "reason": str(exc),
-            "rebound_sideways": None, "anomaly": None, "gateflow": None,
+            "rebound_sideways": None, "anomaly": None, "behavior": classify_behavior(None), "gateflow": None,
         }
 
 
