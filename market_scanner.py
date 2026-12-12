@@ -259,6 +259,7 @@ def _scan_one(ticker: dict[str, Any]) -> dict[str, Any]:
             "gateflow": {"status": "SKIPPED", "detected": False, "reason": "Waiting for sideways confirmation."},
             "candles_5m": 0,
             "candles_15m": len(candles_stage1),
+            "stage1_candles_15m": len(candles_stage1),
             "stage1_timeframe": "15m",
             "stage2": {
                 "stage": 2,
