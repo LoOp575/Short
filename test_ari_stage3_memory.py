@@ -61,6 +61,7 @@ class Stage3MemoryTests(unittest.TestCase):
         with patch("ari_stage3_memory._has_credentials", return_value=True), patch(
             "ari_stage3_memory._request",
             return_value=[{
+                "symbol": "BTCUSDT",
                 "liquidity_pressure": "0.2",
                 "forward_log_return_7d": "0.03",
                 "baseline_log_return_7d": "0.01",
@@ -68,6 +69,7 @@ class Stage3MemoryTests(unittest.TestCase):
             }],
         ):
             rows = load_stage3_calibration_samples()
+        self.assertEqual(rows[0]["symbol"], "BTCUSDT")
         self.assertEqual(rows[0]["liquidity_pressure"], 0.2)
         self.assertEqual(rows[0]["forward_log_return_7d"], 0.03)
 
