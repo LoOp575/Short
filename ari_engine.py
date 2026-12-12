@@ -264,7 +264,7 @@ def analyze_rebound_sideways(candles: Iterable[dict[str, Any]], *,
     if interval_ms <= 0 or 86_400_000 % interval_ms:
         raise ValueError("interval_ms must divide a 24-hour day exactly")
     bars_per_day = 86_400_000 // interval_ms
-    required_candles = 2 * bars_per_day + 12
+    required_candles = bars_per_day + 1
     if len(raw_rows) < required_candles:
         return {
             "state": "INSUFFICIENT_DATA",
