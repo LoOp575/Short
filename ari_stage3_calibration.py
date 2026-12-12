@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from math import isfinite
 from statistics import mean, stdev
+from math import log
 from typing import Any
 
 
@@ -35,6 +36,9 @@ def calibrate_lambda_walk_forward(
       lambda = sum(L * (realized - baseline)) / (7 * sum(L^2))
     The later holdout segment is evaluated without shuffling. A candidate is
     accepted only if it improves holdout MSE over the neutral-lambda baseline.
+    Samples with snapshot_date are split by distinct UTC dates, keeping every
+    same-day cross-sectional observation on the same side of the holdout.
+    At least 30 distinct dates are required in that mode.
     This helper never writes the candidate into production configuration.
     """
     if not isinstance(samples, list) or len(samples) < min_samples:
@@ -42,6 +46,7 @@ def calibrate_lambda_walk_forward(
     if not 0.5 <= train_fraction <= 0.85:
         raise Stage3CalibrationError("train_fraction must be between 0.50 and 0.85")
     rows = []
+    dated_rows = True
     for index, sample in enumerate(samples):
         if not isinstance(sample, dict):
             raise Stage3CalibrationError(f"sample {index} must be an object")
@@ -50,9 +55,23 @@ def calibrate_lambda_walk_forward(
         baseline = _number(sample.get("baseline_log_return_7d"), "baseline_log_return_7d")
         if not -1.0 <= pressure <= 1.0:
             raise Stage3CalibrationError("liquidity_pressure must be in [-1, 1]")
-        rows.append((pressure, realized, baseline))
-    split = int(len(rows) * train_fraction)
-    train, validation = rows[:split], rows[split:]
+        sample_date = sample.get("snapshot_date")
+        if sample_date is None:
+            dated_rows = False
+        rows.append((pressure, realized, baseline, str(sample_date) if sample_date is not None else None))
+
+    if dated_rows:
+        dates = sorted({row[3] for row in rows})
+        if len(dates) < 30:
+            raise Stage3CalibrationError("At least 30 distinct snapshot dates are required for chronological calibration")
+        split_date_index = int(len(dates) * train_fraction)
+        train_dates = set(dates[:split_date_index])
+        train = [row[:3] for row in rows if row[3] in train_dates]
+        validation = [row[:3] for row in rows if row[3] not in train_dates]
+    else:
+        split = int(len(rows) * train_fraction)
+        train = [row[:3] for row in rows[:split]]
+        validation = [row[:3] for row in rows[split:]]
     denominator = 7.0 * sum(pressure * pressure for pressure, _, _ in train)
     if denominator <= 1e-12:
         raise Stage3CalibrationError("Training liquidity pressure has no variation")
@@ -96,7 +115,7 @@ def derive_scenario_band_pct(closes: list[float], *, horizon_days: int = 7) -> d
     if len(prices) < horizon_days + 3:
         raise Stage3CalibrationError("Not enough daily closes to derive the scenario band")
     returns = [
-        __import__("math").log(prices[index] / prices[index - horizon_days])
+        log(prices[index] / prices[index - horizon_days])
         for index in range(horizon_days, len(prices))
     ]
     band = stdev(returns) * 100.0 if len(returns) > 1 else abs(returns[0]) * 100.0
