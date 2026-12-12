@@ -24,7 +24,7 @@ from ari_classifier import classify_behavior
 from ari_monitor import monitor_post_sideways
 from ari_memory import persist_scan_event
 from ari_stage2_engine import analyze_stage2, Stage2DataError
-from ari_stage3_engine import analyze_gt_probability, Stage3DataError
+from ari_stage3_engine import analyze_gt_probability, Stage3DataError, liquidation_magnet, liquidity_pressure
 from ari_stage3_data import (
     Stage3AdapterError,
     fetch_spot_flow,
@@ -32,6 +32,7 @@ from ari_stage3_data import (
     fetch_liquidation_notionals,
 )
 from ari_stage3_calibration import derive_scenario_band_pct, Stage3CalibrationError
+from ari_stage3_memory import persist_stage3_daily_sample, complete_stage3_forward_outcomes
 
 BASE_URL = "https://fapi.binance.com"
 STABLE_BASES = {
@@ -280,11 +281,58 @@ def _scan_one(ticker: dict[str, Any]) -> dict[str, Any]:
                         except Stage3CalibrationError as exc:
                             missing.append("Scenario band: " + str(exc))
 
+                    calibration_memory = {"status": "not_collected"}
+                    if all(key in stage3_inputs for key in ("spot_flow", "oi_flow", "liquidation_map")):
+                        try:
+                            map_data = stage3_inputs["liquidation_map"]
+                            magnet_value = liquidation_magnet(
+                                map_data["short_liq_above"], map_data["long_liq_below"]
+                            )
+                            pressure_value = liquidity_pressure(
+                                stage3_inputs["spot_flow"]["value"],
+                                stage3_inputs["oi_flow"]["value"],
+                                magnet_value,
+                            )
+                            historical_closes = [float(candle["close"]) for candle in stage3_candles]
+                            daily_log_returns = [
+                                __import__("math").log(historical_closes[index] / historical_closes[index - 1])
+                                for index in range(1, len(historical_closes))
+                            ]
+                            baseline_log_return_7d = (sum(daily_log_returns) / len(daily_log_returns)) * 7.0
+                            outcome_memory = complete_stage3_forward_outcomes(
+                                symbol=symbol, candles_1d=stage3_candles, now_ms=now_ms
+                            )
+                            sample_memory = persist_stage3_daily_sample(
+                                symbol=symbol,
+                                snapshot_at_ms=now_ms,
+                                close_price=float(ticker["last_price"]),
+                                spot_flow=stage3_inputs["spot_flow"]["value"],
+                                oi_flow=stage3_inputs["oi_flow"]["value"],
+                                short_liq_above=map_data["short_liq_above"],
+                                long_liq_below=map_data["long_liq_below"],
+                                liquidation_magnet=magnet_value,
+                                liquidity_pressure=pressure_value,
+                                baseline_log_return_7d=baseline_log_return_7d,
+                                source_meta={
+                                    "spot_flow_source": stage3_inputs["spot_flow"]["source"],
+                                    "oi_flow_source": stage3_inputs["oi_flow"]["source"],
+                                    "liquidation_map_source": map_data["source"],
+                                    "liquidation_map_as_of_ms": map_data["as_of_ms"],
+                                },
+                            )
+                            calibration_memory = {
+                                "sample": sample_memory,
+                                "outcomes": outcome_memory,
+                            }
+                        except (TypeError, ValueError, KeyError) as exc:
+                            calibration_memory = {"status": "error", "reason": str(exc)[:300]}
+
                     stage3_base = {
                         "stage": 3,
                         "model": "ARI-Stage3-GT-Liquidity-GBM",
                         "horizon_days": 7,
                         "probability_ready": False,
+                        "calibration_memory": calibration_memory,
                         "inputs": {
                             "spot_flow": stage3_inputs.get("spot_flow"),
                             "oi_flow": stage3_inputs.get("oi_flow"),
