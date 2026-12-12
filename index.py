@@ -45,7 +45,7 @@ def health() -> dict[str, Any]:
         "service": "ari-sai",
         "version": "0.1.0",
         "engine": "available",
-        "market_data": "binance_spot_public_rest",
+        "market_data": "binance_usdm_futures_public_rest",
         "trading_enabled": False,
     }
 
@@ -53,12 +53,10 @@ def health() -> dict[str, Any]:
 
 
 @app.get("/api/market/scan")
-def market_scan(limit: int = 20) -> dict[str, Any]:
-    """Automatically scan the most liquid Binance Spot USDT pairs."""
-    if limit < 1 or limit > 30:
-        raise HTTPException(status_code=422, detail="limit must be between 1 and 30")
+def market_scan() -> dict[str, Any]:
+    """Automatically scan every qualifying Binance USD-M USDT perpetual."""
     try:
-        return scan_market(limit=limit)
+        return scan_market()
     except MarketDataError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
 
