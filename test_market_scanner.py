@@ -24,28 +24,45 @@ class MarketScannerTests(unittest.TestCase):
         self.assertEqual(candles[-1]["taker_buy_volume"], 70.0)
         self.assertEqual(candles[-1]["quote_volume"], 1296.0)
 
-    @patch("market_scanner._get_json")
-    def test_market_universe_filters_non_usdt_and_stable_bases(self, get_json):
-        get_json.return_value = [
-            {"symbol": "BTCUSDT", "quoteVolume": "900", "lastPrice": "10", "priceChangePercent": "2"},
-            {"symbol": "ETHUSDT", "quoteVolume": "1200", "lastPrice": "20", "priceChangePercent": "-1"},
-            {"symbol": "USDCUSDT", "quoteVolume": "5000", "lastPrice": "1", "priceChangePercent": "0"},
-            {"symbol": "BTCFDUSD", "quoteVolume": "8000", "lastPrice": "10", "priceChangePercent": "1"},
-            {"symbol": "BTCUPUSDT", "quoteVolume": "700", "lastPrice": "1", "priceChangePercent": "3"},
+    @patch("market_scanner._get_futures_json")
+    def test_market_universe_uses_all_trading_usdt_perpetuals(self, get_json):
+        exchange = {"symbols": [
+            {"symbol": "BTCUSDT", "status": "TRADING", "contractType": "PERPETUAL", "quoteAsset": "USDT"},
+            {"symbol": "ETHUSDT", "status": "TRADING", "contractType": "PERPETUAL", "quoteAsset": "USDT"},
+            {"symbol": "USDCUSDT", "status": "TRADING", "contractType": "PERPETUAL", "quoteAsset": "USDT"},
+            {"symbol": "BTCUSDT_240628", "status": "TRADING", "contractType": "CURRENT_QUARTER", "quoteAsset": "USDT"},
+            {"symbol": "BTCFDUSD", "status": "TRADING", "contractType": "PERPETUAL", "quoteAsset": "FDUSD"},
+            {"symbol": "OLDUSDT", "status": "BREAK", "contractType": "PERPETUAL", "quoteAsset": "USDT"},
+        ]}
+        tickers = [
+            {"symbol": "BTCUSDT", "quoteVolume": "90000000", "lastPrice": "103.1", "lowPrice": "100", "priceChangePercent": "2"},
+            {"symbol": "ETHUSDT", "quoteVolume": "1200000", "lastPrice": "104", "lowPrice": "100", "priceChangePercent": "-1"},
+            {"symbol": "USDCUSDT", "quoteVolume": "5000", "lastPrice": "1", "lowPrice": "1", "priceChangePercent": "0"},
         ]
-        result = market_universe(10)
+        get_json.side_effect = [exchange, tickers]
+        result = market_universe()
         self.assertEqual([row["symbol"] for row in result], ["ETHUSDT", "BTCUSDT"])
+        self.assertEqual(get_json.call_count, 2)
+        self.assertAlmostEqual(result[0]["ticker_rebound_from_24h_low_pct"], 4.0)
 
-    @patch("market_scanner._get_json")
-    def test_market_universe_prioritizes_rebound_candidates_not_only_volume(self, get_json):
-        get_json.return_value = [
-            {"symbol": "BTCUSDT", "quoteVolume": "90000000", "lastPrice": "110", "lowPrice": "100", "priceChangePercent": "10"},
-            {"symbol": "ALTUSDT", "quoteVolume": "1000000", "lastPrice": "103.1", "lowPrice": "100", "priceChangePercent": "2"},
-            {"symbol": "ETHUSDT", "quoteVolume": "50000000", "lastPrice": "102", "lowPrice": "100", "priceChangePercent": "1"},
-        ]
-        result = market_universe(2)
-        self.assertEqual([row["symbol"] for row in result], ["ALTUSDT", "ETHUSDT"])
-        self.assertAlmostEqual(result[0]["ticker_rebound_from_24h_low_pct"], 3.1)
+    @patch("market_scanner._get_futures_json")
+    def test_market_universe_has_no_20_or_100_candidate_cap(self, get_json):
+        contracts = []
+        tickers = []
+        for i in range(125):
+            symbol = f"COIN{i}USDT"
+            contracts.append({
+                "symbol": symbol, "status": "TRADING",
+                "contractType": "PERPETUAL", "quoteAsset": "USDT",
+            })
+            tickers.append({
+                "symbol": symbol, "quoteVolume": "1000",
+                "lastPrice": "103.5", "lowPrice": "100",
+                "priceChangePercent": "-2",
+            })
+        get_json.side_effect = [{"symbols": contracts}, tickers]
+        result = market_universe()
+        self.assertEqual(len(result), 125)
 
     @patch("market_scanner.monitor_post_sideways")
     @patch("market_scanner.analyze_rebound_sideways")
@@ -77,22 +94,17 @@ class MarketScannerTests(unittest.TestCase):
         self.assertEqual(result["post_sideways"]["state"], "SIDEWAYS_MONITORING")
         monitor.assert_called_once()
 
-    def test_market_scan_endpoint_rejects_invalid_limit(self):
-        client = TestClient(app)
-        response = client.get("/api/market/scan?limit=99")
-        self.assertEqual(response.status_code, 422)
-
     @patch("index.scan_market")
-    def test_market_scan_endpoint_returns_automatic_scan(self, scan_market_mock):
+    def test_market_scan_endpoint_returns_unlimited_futures_scan(self, scan_market_mock):
         scan_market_mock.return_value = {
-            "ok": True, "exchange": "BINANCE_SPOT",
-            "summary": {"analyzed": 2}, "results": [],
+            "ok": True, "exchange": "BINANCE_USDM_FUTURES",
+            "summary": {"analyzed": 125}, "results": [],
         }
         client = TestClient(app)
-        response = client.get("/api/market/scan?limit=2")
+        response = client.get("/api/market/scan")
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.json()["exchange"], "BINANCE_SPOT")
-        scan_market_mock.assert_called_once_with(limit=2)
+        self.assertEqual(response.json()["exchange"], "BINANCE_USDM_FUTURES")
+        scan_market_mock.assert_called_once_with()
 
 
 if __name__ == "__main__":
