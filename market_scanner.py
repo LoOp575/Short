@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import os
 import time
+from math import log
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from typing import Any
 from urllib.error import HTTPError, URLError
@@ -295,7 +296,7 @@ def _scan_one(ticker: dict[str, Any]) -> dict[str, Any]:
                             )
                             historical_closes = [float(candle["close"]) for candle in stage3_candles]
                             daily_log_returns = [
-                                __import__("math").log(historical_closes[index] / historical_closes[index - 1])
+                                log(historical_closes[index] / historical_closes[index - 1])
                                 for index in range(1, len(historical_closes))
                             ]
                             baseline_log_return_7d = (sum(daily_log_returns) / len(daily_log_returns)) * 7.0
