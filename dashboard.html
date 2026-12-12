@@ -136,7 +136,7 @@ function renderStage3(root,row){
  }
 }
 function selectRow(row){
- $("selectedHint").textContent=row.symbol+" · "+row.state+" · "+(row.candles_5m??0)+" closed 5m candles · "+(row.candles_15m??0)+" closed 15m candles";
+ $("selectedHint").textContent=row.symbol+" · "+row.state+" · Stage 1: "+(row.stage1_timeframe||"15m")+" · "+(row.candles_15m??0)+" closed 15m candles · follow-up 5m: "+(row.candles_5m??0);
  $("detailJson").textContent=JSON.stringify(row,null,2);
  const root=$("reviewContent");root.replaceChildren();
  const stage=row.rebound_sideways||{},reb=stage.rebound||{},side=stage.sideways||{},metrics=side.metrics||{},checks=side.checks||{},anom=row.anomaly||{},flow=anom.taker_flow||{},cvd=anom.cvd||{},abs=anom.absorption||{},gate=row.gateflow||{};
