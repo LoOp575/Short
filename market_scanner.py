@@ -2,7 +2,7 @@
 
 Discovers every eligible USDT perpetual contract, then analyzes all pairs
 whose live 24h ticker shows at least a 3% rebound from its 24h low.
-Only closed native 5m/15m candles are passed into the intraday engines; Stage 2 uses
+Stage 1 uses closed native 15m candles; post-confirmation analysis may use 5m/15m data; Stage 2 uses
 90 closed native 1d candles after Stage 1 sideways confirmation.
 """
 from __future__ import annotations
@@ -105,7 +105,7 @@ def market_universe() -> list[dict[str, Any]]:
     There is deliberately no volume, ranking, or candidate-count cutoff.
     Exchange metadata defines the eligible contract universe; the 24h ticker
     is only a cheap discovery prefilter. The exact rebound is rechecked from
-    closed 5m candles by the research engine.
+    closed native 15m candles by the research engine.
     """
     exchange = _get_futures_json("/fapi/v1/exchangeInfo")
     tickers = _get_futures_json("/fapi/v1/ticker/24hr")
