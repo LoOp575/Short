@@ -162,6 +162,18 @@ class MarketScannerTests(unittest.TestCase):
         self.assertEqual(result["state"], "INSUFFICIENT_DATA")
         self.assertEqual(result["required_candles"], 97)
 
+    def test_missing_candle_gap_is_insufficient_data_not_scan_error(self):
+        start = 1_800_000_000_000
+        candles = [{
+            "timestamp": start + i * 900_000,
+            "close_time": start + i * 900_000 + 899_999,
+            "open": 100.0, "high": 101.0, "low": 99.0, "close": 100.0,
+            "volume": 100.0,
+        } for i in range(98) if i != 50]
+        result = analyze_rebound_sideways(candles, interval_ms=900_000)
+        self.assertEqual(result["state"], "INSUFFICIENT_DATA")
+        self.assertIn("missing candle gap", result["reason"])
+
     def test_rolling_24h_low_excludes_candle_at_exact_window_start(self):
         start = 1_800_000_000_000
         candles = [{
