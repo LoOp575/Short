@@ -426,7 +426,7 @@ Implemented in `ari_monitor.py` as `ari_post_sideways_rules_v1`.
 The monitor reconstructs the first qualifying post-rebound 12-bar sideways anchor from closed native 5m history, freezes its high/low, and evaluates only later closed bars. The rebound event timestamp is retained even if the current rolling-24h rebound percentage later falls below 3%, allowing the monitor to follow retracement and subsequent range behavior.
 
 - Two consecutive closes outside the frozen range plus directional taker-buy share and prior-only robust volume expansion are required for a confirmed range break.
-- Provisional thresholds: upside taker-buy share >= 0.55; downside <= 0.45; volume robust z >= 1.5 on both bars; minimum 30 prior volume samples.
+- Provisional thresholds: upside taker-buy share >= 0.55; downside <= 0.45; volume robust z >= 1.5 on both bars; minimum 30 prior volume samples. If MAD is zero, a 5%-of-median scale floor is applied to avoid sparse prior spikes inflating the baseline scale.
 - A close back inside within three subsequent closed bars is recorded as a failed range excursion.
 - A confirmed opposite-direction range break after an earlier confirmed break is labelled `REVERSAL_CONFIRMED`.
 - Price-only breaks without activity confirmation remain pending; missing history remains an explicit waiting state.
