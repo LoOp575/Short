@@ -14,14 +14,14 @@ button,select,input{font:inherit}button{cursor:pointer}.shell{max-width:1480px;m
 <main class="shell">
 <header class="top">
  <div class="brand"><div class="mark">A</div><div><h1>ARI-SAI <span style="color:var(--green)">/</span> SCANNER</h1><small>Autonomous market structure intelligence · v2</small></div></div>
- <div class="pills"><span class="pill"><i class="dot" id="apiDot"></i><span id="apiState">CONNECTING</span></span><span class="pill">BINANCE SPOT · PUBLIC DATA</span></div>
+ <div class="pills"><span class="pill"><i class="dot" id="apiDot"></i><span id="apiState">CONNECTING</span></span><span class="pill">BINANCE USD-M FUTURES · PUBLIC DATA</span></div>
 </header>
 <section class="hero">
- <div><div class="eyebrow">LIVE MARKET RADAR</div><h2>Automatic Market Scanner</h2><p>Scan USDT pairs automatically. No manual candle input. No trade execution.</p></div>
- <div class="controls"><select id="limit"><option value="10">10 candidates</option><option value="20" selected>20 candidates</option><option value="30">30 candidates</option></select><button class="btn primary" id="scanBtn">↻ Scan market now</button></div>
+ <div><div class="eyebrow">LIVE MARKET RADAR</div><h2>Automatic Market Scanner</h2><p>Scan all trading USDT perpetual contracts automatically. No candidate cap. No trade execution.</p></div>
+ <div class="controls"><button class="btn primary" id="scanBtn">↻ Scan all Futures</button></div>
 </section>
 <section class="stats">
- <div class="card"><div class="stat-label">Pairs scanned</div><div class="stat-value" id="scanned">—</div><div class="stat-note">Binance USDT spot universe</div></div>
+ <div class="card"><div class="stat-label">Pairs scanned</div><div class="stat-value" id="scanned">—</div><div class="stat-note">All trading Binance USDT perpetuals</div></div>
  <div class="card"><div class="stat-label">Rebound candidates</div><div class="stat-value" id="rebound">—</div><div class="stat-note">At least +3% from rolling 24h low</div></div>
  <div class="card"><div class="stat-label">Sideways confirmed</div><div class="stat-value" id="sideways">—</div><div class="stat-note">5m structure confirmation</div></div>
  <div class="card"><div class="stat-label">GateFlow detected</div><div class="stat-value" id="gateflow">—</div><div class="stat-note">Native 15m sell-spike reclaim</div></div>
@@ -35,9 +35,9 @@ button,select,input{font:inherit}button{cursor:pointer}.shell{max-width:1480px;m
 <div class="table-wrap"><table><thead><tr><th>Asset / pair</th><th>24h change</th><th>24h quote volume</th><th>Rebound from low</th><th>Sideways 5m</th><th>Anomaly 5m</th><th>Behavior interpretation</th><th>Post-sideways monitor</th><th>GateFlow 15m</th><th>Scanner state</th><th>Review</th></tr></thead><tbody id="rows"><tr><td colspan="11" class="empty">Connecting to Binance market scanner…</td></tr></tbody></table></div>
 <section class="bottom">
  <div class="card detail"><h3>Coin Review · ARI-SAI intelligence</h3><div class="muted" id="selectedHint">Tekan tombol REVIEW pada salah satu koin untuk membaca alasan screening dan bukti indikatornya.</div><div id="reviewContent"><p class="review-copy">Review akan menampilkan kondisi rebound, konsolidasi, arus transaksi, anomali, GateFlow, serta hal yang belum dapat disimpulkan.</p></div><details style="margin-top:12px"><summary class="muted" style="cursor:pointer;font-size:11px">Lihat raw engine JSON</summary><pre id="detailJson">No pair selected.</pre></details></div>
- <div class="card method"><h3>Scanner pipeline</h3><p><b>01 · Discovery:</b> eligible Binance Spot USDT pairs ranked by proximity to the 3% rebound threshold; quote volume breaks ties.</p><p><b>02 · Rebound:</b> confirm the 3% crossing from a timestamp-aware rolling 24h low using closed 5m candles.</p><p><b>03 · Sideways:</b> test only post-rebound candles; compare compression against the pre-event range baseline.</p><p><b>04 · Anomaly:</b> CYT CVD/absorption and WhaleGlass aggressive-flow logic.</p><p><b>05 · GateFlow:</b> native closed 15m sell-spike and reclaim confirmation.</p><p><b>06 · Post-sideways:</b> freeze the first confirmed range, then monitor later closed 5m candles for breakout, failed break, breakdown or reversal.</p><p><b>Data discipline:</b> 48h closed 5m history; 5m is measurement resolution, not a trade horizon. Missing history is not fabricated. No orders are placed.</p><p class="timestamp" id="sourceStamp">Source: Binance Spot public REST API.</p></div>
+ <div class="card method"><h3>Scanner pipeline</h3><p><b>01 · Discovery:</b> all trading Binance USD-M USDT perpetual contracts; no volume filter and no candidate-count cap. A 24h ticker prefilter selects contracts at least 3% above their 24h low before closed-candle verification.</p><p><b>02 · Rebound:</b> confirm the 3% crossing from a timestamp-aware rolling 24h low using closed 5m candles.</p><p><b>03 · Sideways:</b> test only post-rebound candles; compare compression against the pre-event range baseline.</p><p><b>04 · Anomaly:</b> CYT CVD/absorption and WhaleGlass aggressive-flow logic.</p><p><b>05 · GateFlow:</b> native closed 15m sell-spike and reclaim confirmation.</p><p><b>06 · Post-sideways:</b> freeze the first confirmed range, then monitor later closed 5m candles for breakout, failed break, breakdown or reversal.</p><p><b>Data discipline:</b> 48h closed 5m history; 5m is measurement resolution, not a trade horizon. Missing history is not fabricated. No orders are placed.</p><p class="timestamp" id="sourceStamp">Source: Binance USD-M Futures public REST API.</p></div>
 </section>
-<footer class="footer">ARI-SAI v2 · Research scanner · Binance Spot public market data · Not financial advice · Trading disabled</footer>
+<footer class="footer">ARI-SAI v2 · Research scanner · Binance USD-M Futures public market data · Not financial advice · Trading disabled</footer>
 </main>
 <script>
 const $=id=>document.getElementById(id);
@@ -59,7 +59,7 @@ function renderRows(){
  if(!filtered.length){const tr=document.createElement("tr"),td=document.createElement("td");td.colSpan=11;td.className="empty";td.textContent="No pairs match this filter.";tr.append(td);body.append(tr);return}
  for(const r of filtered){
   const tr=document.createElement("tr");tr.addEventListener("click",()=>selectRow(r));
-  const asset=document.createElement("td"),strong=document.createElement("span"),sub=document.createElement("span");strong.className="symbol";strong.textContent=r.symbol;sub.className="sub";sub.textContent="BINANCE SPOT";asset.append(strong,sub);tr.append(asset);
+  const asset=document.createElement("td"),strong=document.createElement("span"),sub=document.createElement("span");strong.className="symbol";strong.textContent=r.symbol;sub.className="sub";sub.textContent="BINANCE USD-M FUTURES";asset.append(strong,sub);tr.append(asset);
   const change=document.createElement("td");change.textContent=pct(r.change_24h_pct);change.className=Number(r.change_24h_pct)>=0?"positive":"negative";tr.append(change);
   const vol=document.createElement("td");vol.textContent=money(r.quote_volume_24h);tr.append(vol);
   const reb=document.createElement("td");reb.textContent=pct(reboundPct(r));reb.className=passedRebound(r)?"positive":"muted";tr.append(reb);
@@ -142,23 +142,23 @@ function selectRow(row){
  let conclusion=behavior.interpretation||(row.state==="SIDEWAYS_CONFIRMED"?"Kandidat rebound + sideways. Tunggu bukti lanjutan; belum ada konfirmasi arah.":row.state==="REBOUND_ACTIVE"?"Rebound aktif, konsolidasi belum lengkap. Pantau ulang pada candle tertutup berikutnya.":row.state==="WAITING_FOR_REBOUND"?"Belum memenuhi ambang rebound 3%.":"Belum cukup bukti untuk klasifikasi kuat.");
  if(gate.detected)conclusion="GateFlow terdeteksi di atas struktur rebound/sideways. Tetap perlukan validasi risiko dan konfirmasi harga.";
  reviewLine(root,conclusion);
- reviewList(root,["Scanner memakai Binance Spot USDT, bukan Futures.","Analisis memakai candle tertutup 5m dan, jika lolos tahap, native 15m.","VR 5m dan ambang sideways masih referensi provisional, perlu backtest event-conditioned.","Skor/flag bukan probabilitas terkalibrasi, bukan rekomendasi beli/jual.","Data listing age tidak tersedia pada scanner ini, sehingga pemeriksaan umur koin GateFlow dapat dilewati."]);
+ reviewList(root,["Scanner memakai seluruh kontrak Binance USD-M USDT perpetual yang aktif, tanpa batas jumlah kandidat.","Analisis memakai candle tertutup 5m dan, jika lolos tahap, native 15m.","VR 5m dan ambang sideways masih referensi provisional, perlu backtest event-conditioned.","Skor/flag bukan probabilitas terkalibrasi, bukan rekomendasi beli/jual.","Data listing age tidak tersedia pada scanner ini, sehingga pemeriksaan umur koin GateFlow dapat dilewati."]);
 }
 async function runScan(){
  if(scanning)return;scanning=true;$("scanBtn").disabled=true;$("scanBtn").textContent="Scanning…";$("error").style.display="none";$("lastScan").textContent="Fetching live market data…";
  try{
-  const response=await fetch("/api/market/scan?limit="+encodeURIComponent($("limit").value),{cache:"no-store"});
+  const response=await fetch("/api/market/scan",{cache:"no-store"});
   const data=await response.json();if(!response.ok)throw new Error(data.detail||"Scanner HTTP "+response.status);
   latestRows=data.results||[];const s=data.summary||{};
   $("scanned").textContent=s.analyzed??0;$("rebound").textContent=s.rebound_candidates??0;$("sideways").textContent=s.sideways_confirmed??0;$("gateflow").textContent=s.gateflow_detected??0;$("duration").textContent=num(data.duration_ms,0)+" ms";
   $("lastScan").textContent="Updated "+new Date(data.scanned_at_ms).toLocaleTimeString();
-  $("sourceStamp").textContent="Binance Spot · "+new Date(data.scanned_at_ms).toLocaleString()+" · "+(s.errors||0)+" pair errors";
+  $("sourceStamp").textContent="Binance USD-M Futures · "+new Date(data.scanned_at_ms).toLocaleString()+" · "+(s.errors||0)+" pair errors";
   setApi(true,"SCANNER ONLINE");renderRows();
  }catch(e){setApi(false,"SCANNER ERROR");$("error").textContent="Market scan failed: "+e.message;$("error").style.display="block";$("lastScan").textContent="Scan failed"}
- finally{$("scanBtn").disabled=false;$("scanBtn").textContent="↻ Scan market now";scanning=false}
+ finally{$("scanBtn").disabled=false;$("scanBtn").textContent="↻ Scan all Futures";scanning=false}
 }
 function schedule(){if(timer)clearInterval(timer);timer=null;if($("auto").checked)timer=setInterval(runScan,60000)}
-$("scanBtn").addEventListener("click",runScan);$("search").addEventListener("input",renderRows);$("filter").addEventListener("change",renderRows);$("auto").addEventListener("change",schedule);$("limit").addEventListener("change",runScan);
+$("scanBtn").addEventListener("click",runScan);$("search").addEventListener("input",renderRows);$("filter").addEventListener("change",renderRows);$("auto").addEventListener("change",schedule);
 runScan();schedule();
 </script>
 </body></html>
