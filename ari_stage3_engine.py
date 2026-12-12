@@ -119,10 +119,10 @@ def _closed_closes(
             raise Stage3DataError("daily candle cannot be verified as closed")
     if len(timestamps) != len(rows):
         raise Stage3DataError("daily candle timestamps must be present on every row")
-        if any(b <= a for a, b in zip(timestamps, timestamps[1:])):
-            raise Stage3DataError("daily candle timestamps must be strictly increasing")
-        if any(b - a != 86_400_000 for a, b in zip(timestamps, timestamps[1:])):
-            raise Stage3DataError("daily candle history contains gaps or irregular intervals")
+    if any(b <= a for a, b in zip(timestamps, timestamps[1:])):
+        raise Stage3DataError("daily candle timestamps must be strictly increasing")
+    if any(b - a != 86_400_000 for a, b in zip(timestamps, timestamps[1:])):
+        raise Stage3DataError("daily candle history contains gaps or irregular intervals")
     return closes
 
 
