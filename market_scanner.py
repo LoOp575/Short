@@ -305,8 +305,8 @@ def _scan_one(ticker: dict[str, Any]) -> dict[str, Any]:
                             )
                             sample_memory = persist_stage3_daily_sample(
                                 symbol=symbol,
-                                snapshot_at_ms=now_ms,
-                                close_price=float(ticker["last_price"]),
+                                snapshot_at_ms=int(stage3_candles[-1]["close_time"]),
+                                close_price=float(stage3_candles[-1]["close"]),
                                 spot_flow=stage3_inputs["spot_flow"]["value"],
                                 oi_flow=stage3_inputs["oi_flow"]["value"],
                                 short_liq_above=map_data["short_liq_above"],
@@ -319,6 +319,8 @@ def _scan_one(ticker: dict[str, Any]) -> dict[str, Any]:
                                     "oi_flow_source": stage3_inputs["oi_flow"]["source"],
                                     "liquidation_map_source": map_data["source"],
                                     "liquidation_map_as_of_ms": map_data["as_of_ms"],
+                                    "baseline_anchor": "last_fully_closed_utc_1d_candle",
+                                    "baseline_candle_open_ms": int(stage3_candles[-1]["timestamp"]),
                                 },
                             )
                             calibration_memory = {
