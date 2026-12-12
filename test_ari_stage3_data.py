@@ -1,7 +1,12 @@
 import unittest
 from unittest.mock import patch
 
-from ari_stage3_data import fetch_oi_flow, fetch_spot_flow, Stage3AdapterError
+from ari_stage3_data import (
+    fetch_coinboss_liquidation_notionals,
+    fetch_oi_flow,
+    fetch_spot_flow,
+    Stage3AdapterError,
+)
 
 
 class Stage3DataAdapterTests(unittest.TestCase):
@@ -38,6 +43,70 @@ class Stage3DataAdapterTests(unittest.TestCase):
         self.assertGreaterEqual(result["value"], -1.0)
         self.assertLessEqual(result["value"], 1.0)
         self.assertEqual(result["source"], "BINANCE_USDM_OPEN_INTEREST_HIST")
+
+    def test_coinboss_map_sums_modelled_usd_notionals_by_side(self):
+        now = 2_000_000_000_000
+        payload = {
+            "symbol": "BTCUSDT",
+            "range": "1d",
+            "updatedAt": now - 60_000,
+            "currentPrice": 100.0,
+            "bins": [
+                {"price": 90.0, "side": "long", "total": 120.0},
+                {"price": 95.0, "side": "buy", "tiers": {"10": 30.0, "25": 20.0}},
+                {"price": 105.0, "side": "short", "total": 200.0},
+                {"price": 110.0, "side": "sell", "total": 80.0},
+            ],
+        }
+        with patch("ari_stage3_data._get_json", return_value=payload):
+            result = fetch_coinboss_liquidation_notionals("BTCUSDT", now_ms=now)
+        self.assertEqual(result["short_liq_above"], 280.0)
+        self.assertEqual(result["long_liq_below"], 170.0)
+        self.assertEqual(result["quote_asset"], "USD")
+        self.assertEqual(result["estimate_type"], "MODEL_ESTIMATED")
+        self.assertEqual(result["source"], "COINBOSS_LIQ_MAP_1D")
+
+    def test_coinboss_map_rejects_stale_snapshot(self):
+        now = 2_000_000_000_000
+        payload = {
+            "symbol": "BTCUSDT", "updatedAt": now - 1_900_000,
+            "currentPrice": 100.0,
+            "bins": [
+                {"price": 90.0, "side": "long", "total": 100.0},
+                {"price": 110.0, "side": "short", "total": 100.0},
+            ],
+        }
+        with patch("ari_stage3_data._get_json", return_value=payload):
+            with self.assertRaisesRegex(Stage3AdapterError, "stale"):
+                fetch_coinboss_liquidation_notionals("BTCUSDT", now_ms=now)
+
+    def test_coinboss_map_rejects_symbol_mismatch(self):
+        now = 2_000_000_000_000
+        payload = {
+            "symbol": "ETHUSDT", "updatedAt": now - 1_000,
+            "currentPrice": 100.0,
+            "bins": [
+                {"price": 90.0, "side": "long", "total": 100.0},
+                {"price": 110.0, "side": "short", "total": 100.0},
+            ],
+        }
+        with patch("ari_stage3_data._get_json", return_value=payload):
+            with self.assertRaisesRegex(Stage3AdapterError, "symbol mismatch"):
+                fetch_coinboss_liquidation_notionals("BTCUSDT", now_ms=now)
+
+    def test_coinboss_map_rejects_wrong_side_of_current_price(self):
+        now = 2_000_000_000_000
+        payload = {
+            "symbol": "BTCUSDT", "updatedAt": now - 1_000,
+            "currentPrice": 100.0,
+            "bins": [
+                {"price": 105.0, "side": "long", "total": 100.0},
+                {"price": 110.0, "side": "short", "total": 100.0},
+            ],
+        }
+        with patch("ari_stage3_data._get_json", return_value=payload):
+            with self.assertRaisesRegex(Stage3AdapterError, "not below"):
+                fetch_coinboss_liquidation_notionals("BTCUSDT", now_ms=now)
 
     def test_oi_flow_rejects_insufficient_history(self):
         with patch("ari_stage3_data._get_json", return_value=[]):
