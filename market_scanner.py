@@ -14,7 +14,7 @@ from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
 from ari_anomaly import analyze_anomalies
-from ari_engine import analyze_rebound_sideways
+from ari_engine import analyze_rebound_sideways, candles_after_event
 from ari_gateflow import detect_gateflow
 
 BASE_URL = "https://api.binance.com"
@@ -157,20 +157,33 @@ def _scan_one(ticker: dict[str, Any]) -> dict[str, Any]:
         if stage.get("state") != "SIDEWAYS_CONFIRMED":
             return result
 
-        result["anomaly"] = analyze_anomalies(candles_5m)
-        candles_15m = _fetch_candles(symbol, "15m", 110, 900_000)
-        result["candles_15m"] = len(candles_15m)
-        if len(candles_15m) >= 101:
-            result["gateflow"] = detect_gateflow(
-                candles_15m,
-                vol24_usd=ticker["quote_volume_24h"],
-            )
+        event = stage.get("event") or {}
+        event_ts = event.get("timestamp_ms")
+        if not event_ts:
+            result["anomaly"] = {"state": "EVENT_TIMESTAMP_MISSING", "reason": "Anomaly analysis is blocked because the rebound event has no timestamp."}
+            result["gateflow"] = {"status": "EVENT_TIMESTAMP_MISSING", "detected": False, "reason": "GateFlow requires the same confirmed rebound event timestamp."}
+            return result
+
+        post_event_5m = candles_after_event(candles_5m, int(event_ts), 300_000)
+        result["anomaly_window"] = {"scope": "strictly_after_rebound_close", "event_timestamp_ms": int(event_ts), "available_closed_5m_candles": len(post_event_5m), "required_closed_5m_candles": 30}
+        if len(post_event_5m) >= 30:
+            result["anomaly"] = analyze_anomalies(post_event_5m)
+            result["anomaly"]["analysis_window"] = "post_rebound_only"
+            result["anomaly"]["event_timestamp_ms"] = int(event_ts)
         else:
-            result["gateflow"] = {
-                "status": "INSUFFICIENT_DATA",
-                "detected": False,
-                "reason": "Not enough closed native 15m candles for GateFlow.",
-            }
+            result["anomaly"] = {"state": "WAITING_FOR_POST_REBOUND_HISTORY", "reason": "At least 30 fully post-rebound closed 5m candles are required; pre-event candles are never substituted.", "available_candles": len(post_event_5m), "required_candles": 30, "analysis_window": "post_rebound_only"}
+
+        # Fetch extended native 15m history, but only use bars fully after this event.
+        candles_15m = _fetch_candles(symbol, "15m", 300, 900_000)
+        post_event_15m = candles_after_event(candles_15m, int(event_ts), 900_000, fully_after=True)
+        result["candles_15m"] = len(candles_15m)
+        result["post_event_candles_15m"] = len(post_event_15m)
+        if len(post_event_15m) >= 101:
+            result["gateflow"] = detect_gateflow(post_event_15m, now_ms=int(time.time() * 1000), vol24_usd=ticker["quote_volume_24h"])
+            result["gateflow"]["analysis_window"] = "fully_post_rebound_native_15m"
+            result["gateflow"]["event_timestamp_ms"] = int(event_ts)
+        else:
+            result["gateflow"] = {"status": "WAITING_FOR_POST_REBOUND_HISTORY", "detected": False, "timeframe": "15m", "analysis_window": "fully_post_rebound_native_15m", "event_timestamp_ms": int(event_ts), "available_closed_candles": len(post_event_15m), "required_closed_candles": 101, "reason": "GateFlow needs its full native 15m prior baseline after the rebound event. Earlier candles are not borrowed."}
         return result
     except (MarketDataError, TypeError, ValueError, KeyError) as exc:
         return {

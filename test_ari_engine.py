@@ -2,7 +2,7 @@ from ari_anomaly import analyze_anomalies
 from ari_gateflow import detect_gateflow
 import unittest
 
-from ari_engine import analyze_ari, candidate_from_24h_low, candidate_from_rolling_24h, analyze_rebound_sideways, efficiency_ratio, robust_zscore
+from ari_engine import analyze_ari, candidate_from_24h_low, candidate_from_rolling_24h, analyze_rebound_sideways, efficiency_ratio, robust_zscore, variance_ratio, candles_after_event
 
 
 class AriEngineTests(unittest.TestCase):
@@ -21,6 +21,34 @@ class AriEngineTests(unittest.TestCase):
     def test_robust_zscore_handles_flat_window(self):
         self.assertTrue(abs(robust_zscore([1, 1, 1, 1, 1], 1)) < 1e-6)
 
+    def test_variance_ratio_demeans_overlapping_log_returns(self):
+        result = variance_ratio([0.01, -0.01] * 50, q=2)
+        self.assertLess(result, 1e-8)
+
+    def test_variance_ratio_rejects_invalid_returns_and_q(self):
+        with self.assertRaises(ValueError):
+            variance_ratio([0.01] * 20, q=1)
+        with self.assertRaises(ValueError):
+            variance_ratio([-1.0] * 20, q=2)
+
+    def test_candles_after_event_excludes_trigger_and_pre_event_bars(self):
+        event_close = 1_800_000_000_299
+        candles = [
+            {"timestamp": 1_800_000_000_000, "close_time": event_close},
+            {"timestamp": 1_800_000_300_000, "close_time": 1_800_000_599_999},
+            {"timestamp": 1_800_000_600_000, "close_time": 1_800_000_899_999},
+        ]
+        selected = candles_after_event(candles, event_close, 300_000)
+        self.assertEqual([row["timestamp"] for row in selected], [1_800_000_300_000, 1_800_000_600_000])
+
+    def test_fully_after_event_excludes_overlapping_15m_bar(self):
+        event_close = 1_800_000_600_000
+        candles = [
+            {"timestamp": 1_800_000_000_000, "close_time": 1_800_000_899_999},
+            {"timestamp": 1_800_000_900_000, "close_time": 1_800_001_799_999},
+        ]
+        selected = candles_after_event(candles, event_close, 900_000, fully_after=True)
+        self.assertEqual([row["timestamp"] for row in selected], [1_800_000_900_000])
     def test_insufficient_data(self):
         result = analyze_ari([{"open": 1, "high": 1, "low": 1, "close": 1, "volume": 1}] * 10)
         self.assertEqual(result["state"], "INSUFFICIENT_DATA")

@@ -122,3 +122,12 @@ The dashboard at `/` is an automatic scanner, not a manual candle-entry form.
 The 5m candle interval is a **measurement resolution**, not a 5-minute trading horizon. A closed candle must first confirm the 3% rebound crossing. Only candles after that event are eligible for the sideways measurements. The scanner requests 48h of closed 5m history so it can reconstruct the rolling 24h low and locate a rebound event that began earlier than the most recent hour. The range-compression baseline is taken from the pre-event window so the post-rebound consolidation cannot contaminate its own reference distribution.
 
 This update does not add persistent event storage, future outcome tracking, a calibrated behavior classifier, backtesting, or TP/SL execution. Those remain separate implementation stages.
+
+
+## Event-conditioned anomaly windows (implementation update)
+
+- The rebound candle itself is excluded from post-rebound 5m anomaly analysis. Only candles closing strictly after the confirmed rebound close are eligible.
+- Anomaly analysis waits for at least 30 post-event closed 5m candles. It never fills a short event window with pre-rebound candles.
+- GateFlow uses native 15m candles whose open time is at or after the rebound event close. Its 96-bar historical sell-flow baseline must also be post-event; otherwise the result remains waiting for history.
+- The automatic scanner requests 300 native 15m candles so an older event can accumulate enough post-event baseline history without borrowing pre-event observations.
+- Variance Ratio now uses demeaned overlapping sample variances on log returns. It is an estimator, not the Lo-MacKinlay heteroskedasticity-robust significance test. The existing 0.86 threshold remains provisional and must be recalibrated on event-conditioned historical samples.

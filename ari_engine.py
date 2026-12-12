@@ -7,7 +7,7 @@ Input candles must be chronological OHLCV dictionaries:
 """
 from __future__ import annotations
 
-from math import isfinite, sqrt
+from math import isfinite, log1p, sqrt
 from statistics import median
 from typing import Any, Iterable
 
@@ -70,16 +70,28 @@ def efficiency_ratio(returns: list[float]) -> float:
 
 
 def variance_ratio(returns: list[float], q: int = 4) -> float:
-    """Uncentered overlapping Lo-MacKinlay-style variance ratio."""
+    """Centered overlapping sample-variance ratio computed from log returns.
+
+    This is an estimator, not the Lo-MacKinlay heteroskedasticity-robust
+    significance test. Both one-step and q-step sample variances are demeaned.
+    """
+    if not isinstance(q, int) or q < 2:
+        raise ValueError("q must be an integer of at least 2")
     n = len(returns)
     if n < max(16, q * 4):
         return 1.0
-    v1 = sum(x * x for x in returns) / n
-    if v1 <= EPS:
+    if any(not isfinite(float(value)) or float(value) <= -1.0 for value in returns):
+        raise ValueError("returns must be finite simple returns greater than -100%")
+    log_returns = [log1p(float(value)) for value in returns]
+    mean_1 = sum(log_returns) / n
+    variance_1 = sum((value - mean_1) ** 2 for value in log_returns) / (n - 1)
+    if variance_1 <= EPS:
         return 1.0
-    aggregated = [sum(returns[i:i + q]) for i in range(n - q + 1)]
-    vq = sum(x * x for x in aggregated) / len(aggregated)
-    return max(0.25, min(2.5, vq / (q * v1)))
+    aggregated = [sum(log_returns[index:index + q]) for index in range(n - q + 1)]
+    count_q = len(aggregated)
+    mean_q = sum(aggregated) / count_q
+    variance_q = sum((value - mean_q) ** 2 for value in aggregated) / (count_q - 1)
+    return variance_q / (q * variance_1)
 
 
 def _atr(rows: list[dict[str, float]], period: int = 14) -> float:
@@ -199,6 +211,39 @@ def candidate_from_rolling_24h(candles: Iterable[dict[str, Any]], *,
     })
     return result
 
+
+
+def candles_after_event(
+    candles: Iterable[dict[str, Any]],
+    event_timestamp_ms: int,
+    interval_ms: int,
+    *,
+    fully_after: bool = False,
+) -> list[dict[str, Any]]:
+    """Select bars that do not contain pre-event data.
+
+    Default mode keeps bars closing strictly after the event close (5m anomaly).
+    fully_after=True keeps only bars opening at/after the event (native 15m GateFlow).
+    """
+    event_ts = int(event_timestamp_ms)
+    if event_ts <= 0 or interval_ms <= 0:
+        raise ValueError("event_timestamp_ms and interval_ms must be positive")
+    selected: list[dict[str, Any]] = []
+    for index, candle in enumerate(candles):
+        if not isinstance(candle, dict):
+            raise ValueError(f"candle {index} must be an object")
+        raw_open = candle.get("timestamp", candle.get("open_time", candle.get("time")))
+        try:
+            open_ts = int(raw_open)
+            close_ts = int(candle.get("close_time", open_ts + interval_ms - 1))
+        except (TypeError, ValueError):
+            raise ValueError(f"candle {index} requires valid Unix-millisecond timestamps")
+        if open_ts <= 0 or close_ts < open_ts:
+            raise ValueError(f"candle {index} has invalid candle timestamps")
+        include = open_ts >= event_ts if fully_after else close_ts > event_ts
+        if include:
+            selected.append(candle)
+    return selected
 
 
 def analyze_rebound_sideways(candles: Iterable[dict[str, Any]], *,
@@ -399,7 +444,7 @@ def analyze_rebound_sideways(candles: Iterable[dict[str, Any]], *,
             },
             "timeframe": "5m",
             "multi_scale_1m_used": False,
-            "vr_threshold_status": "provisional_5m_only_reference",
+            "vr_threshold_status": "provisional_centered_log_return_vr_requires_recalibration",
         },
         "risk_note": (
             "Sideways confirmation is a research classification, not an entry signal. "
