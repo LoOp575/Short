@@ -25,7 +25,10 @@ Both inputs must be non-negative liquidation notionals in the same quote currenc
 L = 0.4 * SpotFlow + 0.3 * OIFlow + 0.3 * M
 ```
 
-SpotFlow, OIFlow, and M must be normalized to [-1, 1]. The formula engine rejects raw or out-of-range values. The source README does not define normalization procedures for SpotFlow or OIFlow, so the adapter must document them before live calculation.
+SpotFlow, OIFlow, and M must be normalized to [-1, 1]. The live adapters now define:
+- SpotFlow = (2 × taker-buy quote volume − total quote volume) / total quote volume, quote-volume weighted over the last seven fully closed Binance Spot 1D candles.
+- OIFlow = robust z-score of the latest daily percentage change in Binance USD-M sumOpenInterestValue, centered/scaled by the prior history median and 1.4826 × MAD, then bounded as z/(1+|z|).
+- M is calculated only from non-negative ShortLiqAbove and LongLiqBelow notionals in the same USDT unit.
 
 ### 3. Adjusted Drift
 
@@ -33,7 +36,7 @@ SpotFlow, OIFlow, and M must be normalized to [-1, 1]. The formula engine reject
 muAdjusted = mu + lambda * L
 ```
 
-Daily historical drift and volatility are estimated from closed 1D log returns. The log-return mean is converted to the arithmetic GBM drift parameter by adding half the daily variance. `lambda_flow` is an explicit required parameter because GT README does not publish its calibration.
+Daily historical drift and volatility are estimated from closed 1D log returns. The log-return mean is converted to the arithmetic GBM drift parameter by adding half the daily variance. `lambda_flow` is an explicit required parameter because GT README does not publish its calibration. The engine accepts a signed finite value; a negative coefficient is not rejected without evidence. `ari_stage3_calibration.py` fits a candidate from at least 200 chronological samples and tests it on a later holdout segment. A candidate is never promoted automatically.
 
 ### 4. Monte Carlo GBM
 
@@ -52,7 +55,7 @@ The terminal return of each path is classified using a required, configurable ab
 - Sideway: terminal return is strictly between -band and +band.
 - Dump: terminal return <= -band.
 
-The three buckets are mutually exclusive and exhaustive, so their empirical probabilities sum to 100%. GT README does not specify the band; it must be calibrated/approved rather than silently hardcoded.
+The three buckets are mutually exclusive and exhaustive, so their empirical probabilities sum to 100%. GT README does not specify the band. If `ARI_STAGE3_SCENARIO_BAND_PCT` is not set, ARI derives a descriptive one-standard-deviation band from historical overlapping seven-day log returns. This is labelled as a derived, non-production parameter, not as a GT-published constant.
 
 ### 6. Expected Value
 
@@ -64,10 +67,25 @@ The function is implemented. Actual EV is deferred until Stage 4 defines TP/SL o
 
 ## Live-data limitations
 
-- Binance historical force orders are realized liquidations, not a forward liquidation-level map. They cannot be substituted for ShortLiqAbove / LongLiqBelow.
-- SpotFlow and OIFlow normalization must be defined by a data adapter.
-- GT README does not publish calibrated lambda or scenario-band values.
-- Until those inputs are supplied, a Stage 2 PASS is marked `WAITING_FOR_LIQUIDITY_INPUT_ADAPTER`; no fake probability is displayed.
+- Binance SpotFlow and USD-M OIFlow adapters are connected for Stage 2 PASS candidates.
+- A liquidation-map provider must be configured with `ARI_STAGE3_LIQUIDATION_MAP_URL`. It must return actual same-unit USDT notionals, a current `as_of_ms`, and the fields documented in `ari_stage3_data.py`.
+- A heatmap intensity is not a liquidation notional. CoinGlass documentation explicitly describes map values as model-calculated intensity, not USD/USDT amounts; those values are therefore not silently summed and passed into this formula.
+- `ARI_STAGE3_LAMBDA_FLOW` remains required until a walk-forward candidate is reviewed and explicitly configured.
+- Without a valid liquidation-map provider and lambda, a Stage 2 PASS remains in `WAITING_FOR_REQUIRED_INPUTS`; no fake probability is displayed.
+
+## Runtime configuration
+
+Required:
+- `ARI_STAGE3_LIQUIDATION_MAP_URL`: URL template with a literal `{symbol}` placeholder. The JSON response must contain `short_liq_above`, `long_liq_below`, `quote_asset: "USDT"`, and `as_of_ms`. Optional `data` wrapper is accepted.
+- `ARI_STAGE3_LAMBDA_FLOW`: signed finite coefficient, in daily-return units per unit liquidity pressure.
+
+Optional:
+- `ARI_STAGE3_LIQUIDATION_MAP_API_KEY`
+- `ARI_STAGE3_LIQUIDATION_MAP_KEY_HEADER` (defaults to `X-API-KEY`)
+- `ARI_STAGE3_LIQUIDATION_MAP_MAX_AGE_MS` (defaults to 300000)
+- `ARI_STAGE3_SCENARIO_BAND_PCT` (otherwise derived from the historical one-sigma seven-day return band)
+
+The scanner sends 90 closed daily candles to Stage 3 and the chart. Stage 3 requires at least 31 closed daily candles. Only Stage 2 PASS candidates are eligible.
 
 ## Safety / research constraints
 
