@@ -20,12 +20,14 @@ class Stage3CalibrationTests(unittest.TestCase):
                 "baseline_log_return_7d": baseline,
                 "forward_log_return_7d": realized,
                 "snapshot_date": (date(2026, 1, 1) + timedelta(days=index // 4)).isoformat(),
+                "symbol": "BTCUSDT",
             })
         result = calibrate_lambda_walk_forward(samples)
         self.assertAlmostEqual(result["lambda_candidate"], 0.003, places=10)
         self.assertTrue(result["chronological_split"])
         self.assertFalse(result["shuffled"])
         self.assertFalse(result["production_promoted"])
+        self.assertEqual(result["calibration_method"], "pooled_ols_with_symbol_fixed_effects")
         self.assertEqual(result["status"], "CANDIDATE_ACCEPTABLE")
 
     def test_lambda_requires_minimum_samples(self):
