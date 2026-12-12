@@ -48,7 +48,7 @@ Original formula semantics and timeframe assumptions must be retained in the imp
 | POST | `/api/rebound` | Rolling 24h low rebound gate |
 | POST | `/api/sideways` | Rebound gate followed by 5m sideways confirmation |
 | POST | `/api/anomaly` | 5m CVD, taker-flow anomaly, absorption hypothesis, VWAP and RVOL (feature endpoint) |
-| POST | `/api/scan` | Ordered pipeline: rebound -> sideways -> anomaly only after sideways confirmation |
+| POST | `/api/scan` | Ordered pipeline: rebound -> sideways -> anomaly -> explainable behavior classification |
 | POST | `/api/analyze` | Legacy supporting classifier |
 
 POST endpoints accept JSON with a `candles` array. The rebound and sideways endpoints require timestamped 5m candles in Unix milliseconds, strictly chronological, with full 24h coverage and no missing 5m interval. `/api/sideways` returns `WAITING_FOR_REBOUND`, `REBOUND_ACTIVE`, or `SIDEWAYS_CONFIRMED`.
@@ -131,3 +131,26 @@ This update does not add persistent event storage, future outcome tracking, a ca
 - GateFlow uses native 15m candles whose open time is at or after the rebound event close. Its 96-bar historical sell-flow baseline must also be post-event; otherwise the result remains waiting for history.
 - The automatic scanner requests 300 native 15m candles so an older event can accumulate enough post-event baseline history without borrowing pre-event observations.
 - Variance Ratio now uses demeaned overlapping sample variances on log returns. It is an estimator, not the Lo-MacKinlay heteroskedasticity-robust significance test. The existing 0.86 threshold remains provisional and must be recalibrated on event-conditioned historical samples.
+
+## Behavior classifier (Stage 2)
+
+The scanner now returns a separate `behavior` object alongside the raw anomaly features. The classifier is deterministic and rule-based, versioned as `ari_behavior_rules_v1`; it does not output calibrated probabilities or trade instructions.
+
+Current interpretation states:
+- `HEALTHY_SIDEWAYS`: sideways confirmed, multi-horizon CVD mixed, no detected absorption or abnormal volume/flow.
+- `POSSIBLE_ACCUMULATION`: aligned multi-horizon sell pressure plus a buy-absorption hypothesis.
+- `POSSIBLE_DISTRIBUTION`: aligned multi-horizon buy pressure plus a sell-absorption hypothesis.
+- `ABNORMAL_VOLUME_OR_FLOW`: unusual volume or taker activity without the paired absorption evidence needed for accumulation/distribution.
+- `MIXED_UNCERTAIN`: conflicting or non-consensus evidence.
+- `UNRESOLVED`: sideways is not confirmed or required baselines/features are unavailable.
+
+Rules:
+- A single CVD, volume, absorption or GateFlow observation cannot independently produce an accumulation/distribution label.
+- Accumulation/distribution require directional CVD corroboration and the matching absorption response. GateFlow is supporting evidence, not a standalone classifier.
+- The prior 96-bar taker-flow baseline must be ready before classification; otherwise the result remains unresolved.
+- Bullish and bearish evidence, context, reason codes, data-quality flags and classifier version are returned separately.
+- `probability` is always null and `is_trade_signal` is always false.
+- `BREAKOUT_CONFIRMED` and `REVERSAL_CONFIRMED` are deliberately deferred: the current pipeline does not yet monitor candles after sideways confirmation for range-break/reclaim outcomes.
+- All behavior rules and inherited thresholds are provisional until event-conditioned historical backtest, walk-forward and holdout validation.
+
+The dashboard adds a Behavior interpretation column and expands Coin Review with the classifier's interpretation and supporting evidence. This is a research explanation, not a buy/sell recommendation.

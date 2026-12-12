@@ -15,6 +15,7 @@ from ari_anomaly import analyze_anomalies
 from ari_gateflow import detect_gateflow
 from market_scanner import MarketDataError, scan_market
 from ari_lifecycle import build_event_lifecycle
+from ari_classifier import classify_behavior
 from ari_engine import (
     analyze_ari,
     analyze_rebound_sideways,
@@ -154,13 +155,14 @@ def scan(payload: dict[str, Any]) -> dict[str, Any]:
                     observed_at_ms=payload.get("now_ms", payload.get("as_of_ms"))
                 ),
                 "anomaly": None,
+                "behavior": classify_behavior(stage),
                 "anomaly_skipped": True,
                 "reason": "Anomaly scan only runs after rebound and sideways confirmation.",
             }
         event = stage.get("event") or {}
         event_ts = event.get("timestamp_ms")
         if not event_ts:
-            return {"state": "EVENT_TIMESTAMP_MISSING", "rebound_sideways": stage, "anomaly": None, "anomaly_skipped": True, "gateflow": {"status": "EVENT_TIMESTAMP_MISSING", "detected": False}}
+            return {"state": "EVENT_TIMESTAMP_MISSING", "rebound_sideways": stage, "anomaly": None, "behavior": classify_behavior(stage), "anomaly_skipped": True, "gateflow": {"status": "EVENT_TIMESTAMP_MISSING", "detected": False}}
 
         post_event_5m = candles_after_event(candles, int(event_ts), 300_000)
         if len(post_event_5m) >= 30:
@@ -191,6 +193,7 @@ def scan(payload: dict[str, Any]) -> dict[str, Any]:
                 result["gateflow"]["event_timestamp_ms"] = int(event_ts)
             else:
                 result["gateflow"] = {"status": "WAITING_FOR_POST_REBOUND_HISTORY", "detected": False, "timeframe": "15m", "available_closed_candles": len(post_event_15m), "required_closed_candles": 101, "analysis_window": "fully_post_rebound_native_15m", "event_timestamp_ms": int(event_ts)}
+        result["behavior"] = classify_behavior(stage, result.get("anomaly"), result.get("gateflow"))
         result["event_lifecycle"] = build_event_lifecycle(
             str(payload.get("symbol", "UNKNOWN")), stage,
             anomaly=result.get("anomaly"), gateflow=result.get("gateflow"),

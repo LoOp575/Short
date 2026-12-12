@@ -402,3 +402,18 @@ Research completion requires:
 8. TP/SL and live execution remain separate, later approval gates.
 
 **Do not merge to `main` or enable live trading merely because the engine runs.**
+
+
+## Stage 2 implementation note: explainable behavior classifier
+
+Implemented in `ari_classifier.py` as `ari_behavior_rules_v1`. The classifier is a conservative rule layer over the existing rebound/sideways, CYT anomaly and WhaleGlass GateFlow outputs. It keeps raw bullish, bearish and contextual evidence separate and emits reason codes and data-quality checks. It does not calculate probabilities or trade instructions.
+
+- `POSSIBLE_ACCUMULATION` requires multi-horizon sell CVD plus a buy-absorption hypothesis.
+- `POSSIBLE_DISTRIBUTION` requires multi-horizon buy CVD plus a sell-absorption hypothesis.
+- `ABNORMAL_VOLUME_OR_FLOW` is reserved for abnormal volume/aggressive-flow evidence without the paired absorption response.
+- `HEALTHY_SIDEWAYS` requires confirmed sideways, mixed multi-horizon CVD, no absorption, no GateFlow event and no detected activity anomaly.
+- Conflicts and incomplete baselines remain `MIXED_UNCERTAIN` or `UNRESOLVED`. The prior 96-bar taker-flow baseline is mandatory for a final label.
+- GateFlow is corroboration only. It cannot independently create an accumulation label.
+- `BREAKOUT_CONFIRMED` and `REVERSAL_CONFIRMED` remain deferred until a separate post-sideways monitor exists.
+
+Thresholds are provisional and no probability calibration is claimed. Passing scenario tests is not proof of predictive performance; historical event-conditioned backtesting, walk-forward and holdout remain required.
