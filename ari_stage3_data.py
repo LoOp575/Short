@@ -1,0 +1,234 @@
+"""Live market-data adapters for ARI Stage 3.
+
+SpotFlow is derived from Binance Spot daily taker-buy quote volume.
+OIFlow is derived from Binance USD-M daily open-interest-value changes.
+Liquidation notionals are deliberately NOT inferred from Binance force orders
+or third-party heatmap intensity. A configured provider must return actual
+same-quote-currency notionals through the documented adapter contract.
+"""
+from __future__ import annotations
+
+import json
+import os
+import statistics
+import time
+from math import isfinite
+from urllib.parse import urlencode, quote
+from urllib.request import Request, urlopen
+from urllib.error import HTTPError, URLError
+
+
+SPOT_BASE_URL = "https://api.binance.com"
+FUTURES_BASE_URL = "https://fapi.binance.com"
+USER_AGENT = "ARI-SAI-Stage3/1.0"
+DAY_MS = 86_400_000
+
+
+class Stage3AdapterError(RuntimeError):
+    """Raised when a live Stage 3 market-data adapter is unavailable or invalid."""
+
+
+def _get_json(base_url: str, path: str, params: dict, headers: dict | None = None):
+    url = base_url + path + "?" + urlencode(params)
+    request_headers = {"Accept": "application/json", "User-Agent": USER_AGENT}
+    if headers:
+        request_headers.update(headers)
+    request = Request(url, headers=request_headers)
+    try:
+        with urlopen(request, timeout=10) as response:
+            return json.loads(response.read().decode("utf-8"))
+    except (HTTPError, URLError, TimeoutError, json.JSONDecodeError) as exc:
+        raise Stage3AdapterError(f"Stage 3 market-data request failed: {exc}") from exc
+
+
+def _finite(value, name: str) -> float:
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        raise Stage3AdapterError(f"{name} must be numeric") from None
+    if not isfinite(number):
+        raise Stage3AdapterError(f"{name} must be finite")
+    return number
+
+
+def fetch_spot_flow(symbol: str, *, now_ms: int | None = None, window_days: int = 7) -> dict:
+    """Quote-volume-weighted taker imbalance over the last closed Spot daily candles.
+
+    SpotFlow = (2 * taker_buy_quote_volume - quote_volume) / quote_volume.
+    This is naturally bounded to [-1, 1].
+    """
+    now = int(now_ms if now_ms is not None else time.time() * 1000)
+    if window_days < 1 or window_days > 30:
+        raise Stage3AdapterError("spot flow window_days must be between 1 and 30")
+    raw = _get_json(SPOT_BASE_URL, "/api/v3/klines", {
+        "symbol": symbol, "interval": "1d", "limit": window_days + 2,
+    })
+    if not isinstance(raw, list):
+        raise Stage3AdapterError("Unexpected Binance Spot kline response")
+    rows = []
+    for item in raw:
+        if not isinstance(item, list) or len(item) < 11:
+            continue
+        try:
+            close_time = int(item[6])
+            quote_volume = _finite(item[7], "spot quote volume")
+            taker_buy_quote = _finite(item[10], "spot taker buy quote volume")
+        except (TypeError, ValueError):
+            continue
+        if close_time >= now:
+            continue
+        if quote_volume <= 0 or taker_buy_quote < 0 or taker_buy_quote > quote_volume * 1.000001:
+            continue
+        rows.append((quote_volume, taker_buy_quote, close_time))
+    rows = rows[-window_days:]
+    if len(rows) < min(3, window_days):
+        raise Stage3AdapterError("Insufficient closed Spot daily candles for SpotFlow")
+    total_quote = sum(row[0] for row in rows)
+    total_buy_quote = sum(row[1] for row in rows)
+    if total_quote <= 0:
+        raise Stage3AdapterError("SpotFlow quote volume is zero")
+    value = (2.0 * total_buy_quote - total_quote) / total_quote
+    return {
+        "value": max(-1.0, min(1.0, value)),
+        "method": "7d_quote_volume_weighted_taker_imbalance",
+        "window_days": len(rows),
+        "last_closed_timestamp_ms": rows[-1][2],
+        "quote_volume": total_quote,
+        "taker_buy_quote_volume": total_buy_quote,
+        "source": "BINANCE_SPOT_1D_KLINES",
+    }
+
+
+def fetch_oi_flow(symbol: str, *, now_ms: int | None = None, history_days: int = 31) -> dict:
+    """Normalize daily USD-M open-interest-value change using robust historical z-score.
+
+    For each day, calculate percentage change in sumOpenInterestValue. The
+    latest change is centered by the historical median and scaled by 1.4826*MAD.
+    The final robust z-score is bounded by z/(1+abs(z)), requiring no arbitrary
+    clipping threshold and producing a value in [-1, 1].
+    """
+    now = int(now_ms if now_ms is not None else time.time() * 1000)
+    if history_days < 8 or history_days > 30:
+        raise Stage3AdapterError("OI history_days must be between 8 and 30")
+    raw = _get_json(FUTURES_BASE_URL, "/futures/data/openInterestHist", {
+        "symbol": symbol, "period": "1d", "limit": history_days + 1,
+    })
+    if not isinstance(raw, list):
+        raise Stage3AdapterError("Unexpected Binance Futures openInterestHist response")
+    rows = []
+    for item in raw:
+        if not isinstance(item, dict):
+            continue
+        try:
+            stamp = int(item["timestamp"])
+            value = _finite(item["sumOpenInterestValue"], "sumOpenInterestValue")
+        except (KeyError, TypeError, ValueError):
+            continue
+        if stamp + DAY_MS > now or value <= 0:
+            continue
+        rows.append((stamp, value))
+    rows.sort(key=lambda row: row[0])
+    if len(rows) < 8:
+        raise Stage3AdapterError("Insufficient closed daily open-interest history")
+    changes = [
+        (rows[index][1] / rows[index - 1][1]) - 1.0
+        for index in range(1, len(rows))
+        if rows[index - 1][1] > 0
+    ]
+    if len(changes) < 7:
+        raise Stage3AdapterError("Insufficient daily OI changes to normalize OIFlow")
+    reference = changes[:-1]
+    center = statistics.median(reference)
+    mad = statistics.median(abs(value - center) for value in reference)
+    scale = 1.4826 * mad
+    if scale <= 1e-12:
+        scale = statistics.pstdev(reference) if len(reference) > 1 else 0.0
+    latest = changes[-1]
+    if scale <= 1e-12:
+        normalized = 0.0 if abs(latest - center) <= 1e-12 else (1.0 if latest > center else -1.0)
+        robust_z = None
+    else:
+        robust_z = (latest - center) / scale
+        normalized = robust_z / (1.0 + abs(robust_z))
+    return {
+        "value": max(-1.0, min(1.0, normalized)),
+        "method": "daily_oi_value_change_robust_mad_z_bounded",
+        "latest_change_pct": latest * 100.0,
+        "reference_median_change_pct": center * 100.0,
+        "robust_z": robust_z,
+        "history_days": len(rows),
+        "last_closed_timestamp_ms": rows[-1][0],
+        "source": "BINANCE_USDM_OPEN_INTEREST_HIST",
+    }
+
+
+def fetch_liquidation_notionals(symbol: str, *, now_ms: int | None = None) -> dict:
+    """Read a provider-neutral liquidation-map adapter contract.
+
+    Configure ARI_STAGE3_LIQUIDATION_MAP_URL with a URL template containing
+    {symbol}. The endpoint must return:
+      {
+        "short_liq_above": <same-quote-currency notional>,
+        "long_liq_below": <same-quote-currency notional>,
+        "quote_asset": "USDT",
+        "as_of_ms": <unix milliseconds>,
+        "last_price": <optional number>
+      }
+    Configure ARI_STAGE3_LIQUIDATION_MAP_API_KEY and
+    ARI_STAGE3_LIQUIDATION_MAP_KEY_HEADER if the provider requires authentication.
+    The adapter rejects heatmap intensity, realized liquidation history, stale
+    snapshots, and values that are not explicitly reported as USDT notionals.
+    """
+    template = os.getenv("ARI_STAGE3_LIQUIDATION_MAP_URL", "").strip()
+    if not template:
+        raise Stage3AdapterError("ARI_STAGE3_LIQUIDATION_MAP_URL is not configured")
+    try:
+        url = template.format(symbol=quote(symbol, safe=""))
+    except (KeyError, ValueError):
+        raise Stage3AdapterError("Liquidation map URL must contain a valid {symbol} placeholder") from None
+    headers = {}
+    api_key = os.getenv("ARI_STAGE3_LIQUIDATION_MAP_API_KEY", "").strip()
+    if api_key:
+        key_header = os.getenv("ARI_STAGE3_LIQUIDATION_MAP_KEY_HEADER", "X-API-KEY").strip()
+        headers[key_header] = api_key
+    request = Request(url, headers={"Accept": "application/json", "User-Agent": USER_AGENT, **headers})
+    try:
+        with urlopen(request, timeout=10) as response:
+            payload = json.loads(response.read().decode("utf-8"))
+    except (HTTPError, URLError, TimeoutError, json.JSONDecodeError) as exc:
+        raise Stage3AdapterError(f"Liquidation map provider request failed: {exc}") from exc
+    if not isinstance(payload, dict):
+        raise Stage3AdapterError("Liquidation map provider must return a JSON object")
+    data = payload.get("data", payload)
+    if not isinstance(data, dict):
+        raise Stage3AdapterError("Liquidation map response data must be an object")
+    if str(data.get("quote_asset", "")).upper() != "USDT":
+        raise Stage3AdapterError("Liquidation map must explicitly declare quote_asset=USDT")
+    short_value = _finite(data.get("short_liq_above"), "short_liq_above")
+    long_value = _finite(data.get("long_liq_below"), "long_liq_below")
+    if short_value < 0 or long_value < 0 or short_value + long_value <= 0:
+        raise Stage3AdapterError("Liquidation notionals must be non-negative and have a positive total")
+    as_of_ms = int(_finite(data.get("as_of_ms"), "as_of_ms"))
+    now = int(now_ms if now_ms is not None else time.time() * 1000)
+    max_age = int(os.getenv("ARI_STAGE3_LIQUIDATION_MAP_MAX_AGE_MS", "300000"))
+    age = now - as_of_ms
+    if age < 0 or age > max_age:
+        raise Stage3AdapterError("Liquidation map snapshot is stale or timestamp is in the future")
+    return {
+        "short_liq_above": short_value,
+        "long_liq_below": long_value,
+        "quote_asset": "USDT",
+        "as_of_ms": as_of_ms,
+        "age_ms": age,
+        "last_price": data.get("last_price"),
+        "source": data.get("source", "CONFIGURED_LIQUIDATION_MAP_PROVIDER"),
+        "unit": "USDT_NOTIONAL",
+    }
+
+
+def fetch_stage3_flow_inputs(symbol: str, *, now_ms: int | None = None) -> dict:
+    """Fetch the Binance SpotFlow and USD-M OIFlow inputs for one Stage 2 PASS coin."""
+    return {
+        "spot_flow": fetch_spot_flow(symbol, now_ms=now_ms),
+        "oi_flow": fetch_oi_flow(symbol, now_ms=now_ms),
+    }
