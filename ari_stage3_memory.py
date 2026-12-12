@@ -81,8 +81,9 @@ def complete_stage3_forward_outcomes(
             params={
                 "select": "id,snapshot_date,close_price",
                 "symbol": f"eq.{symbol}",
-                "snapshot_date": f"lt.{cutoff}",
+                "snapshot_date": f"lte.{cutoff}",
                 "forward_log_return_7d": "is.null",
+                "order": "snapshot_date.asc",
                 "limit": "500",
             },
         ) or []
