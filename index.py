@@ -6,6 +6,7 @@ No exchange credentials, order execution, or persistent user data are used.
 from __future__ import annotations
 
 from pathlib import Path
+import os
 from typing import Any
 
 from fastapi import FastAPI, HTTPException
@@ -17,6 +18,10 @@ from market_scanner import MarketDataError, scan_market
 from ari_lifecycle import build_event_lifecycle
 from ari_classifier import classify_behavior
 from ari_monitor import monitor_post_sideways
+from ari_stage3_memory import load_stage3_calibration_samples
+from ari_stage3_calibration import calibrate_lambda_walk_forward, Stage3CalibrationError
+from ari_memory import MemoryStoreError
+
 from ari_engine import (
     analyze_ari,
     analyze_rebound_sideways,
@@ -51,6 +56,41 @@ def health() -> dict[str, Any]:
 
 
 
+
+
+@app.get("/api/stage3/calibration")
+def stage3_calibration() -> dict[str, Any]:
+    """Return a chronological lambda candidate; never promote it automatically."""
+    if not os.getenv("SUPABASE_URL") or not (
+        os.getenv("SUPABASE_SECRET_KEY") or os.getenv("SUPABASE_SERVICE_ROLE_KEY")
+    ):
+        return {
+            "status": "STORAGE_DISABLED",
+            "samples": 0,
+            "required_samples": 200,
+            "production_promoted": False,
+            "reason": "Configure server-side Supabase credentials and apply the Stage 3 daily-input migration.",
+        }
+    try:
+        samples = load_stage3_calibration_samples(limit=5000)
+        if len(samples) < 200:
+            return {
+                "status": "COLLECTING",
+                "samples": len(samples),
+                "required_samples": 200,
+                "production_promoted": False,
+                "reason": "At least 200 matured chronological seven-day samples are required.",
+            }
+        candidate = calibrate_lambda_walk_forward(samples, min_samples=200)
+        return {
+            "status": candidate["status"],
+            "samples": len(samples),
+            "candidate": candidate,
+            "production_promoted": False,
+            "reason": "Review the chronological holdout result before setting ARI_STAGE3_LAMBDA_FLOW.",
+        }
+    except (MemoryStoreError, Stage3CalibrationError, TypeError, ValueError) as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
 
 @app.get("/api/market/scan")
 def market_scan() -> dict[str, Any]:
