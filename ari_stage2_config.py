@@ -4,8 +4,8 @@ The values below are copied as provisional starting weights from CYT Screening V
 They are NOT production-calibrated weights. Stage 2 must keep the model in
 provisional mode until ARI Futures historical data passes the Weight Lab gates.
 
-This module intentionally contains configuration only. It does not yet calculate
-QDR, SDR, P_ACC, daily-close confirmation, or the final Stage 2 decision.
+The calculation engine lives in ari_stage2_engine.py. These constants preserve
+the source CYT Screening V2 provisional weights and feature standardization.
 """
 
 from __future__ import annotations
@@ -37,6 +37,19 @@ P_ACC_PROVISIONAL_WEIGHTS: Final[dict[str, float]] = {
     "market_regime": 0.30,
 }
 P_ACC_PROVISIONAL_INTERCEPT: Final[float] = -0.55
+
+# CYT Screening V2 provisional standardization statistics (mean, population std).
+# Feature names map to the normalized features used by the P_ACC sigmoid.
+P_ACC_PROVISIONAL_STATS: Final[dict[str, tuple[float, float]]] = {
+    "organic_growth": (0.25, 0.25),
+    "acceleration": (0.25, 0.25),
+    "demand_lead": (0.15, 0.20),
+    "taker_buy_share": (0.50, 0.10),
+    "flow_stability": (0.80, 0.20),
+    "relative_volume": (0.0, 0.50),
+    "vwap_distance": (0.0, 0.50),
+    "market_regime": (0.0, 0.50),
+}
 
 # Weight Lab acceptance gates. A failed gate means retain neutral weights and
 # do not promote the provisional candidate to production.
