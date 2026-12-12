@@ -210,7 +210,12 @@ def fetch_liquidation_notionals(symbol: str, *, now_ms: int | None = None) -> di
         raise Stage3AdapterError("Liquidation notionals must be non-negative and have a positive total")
     as_of_ms = int(_finite(data.get("as_of_ms"), "as_of_ms"))
     now = int(now_ms if now_ms is not None else time.time() * 1000)
-    max_age = int(os.getenv("ARI_STAGE3_LIQUIDATION_MAP_MAX_AGE_MS", "300000"))
+    try:
+        max_age = int(os.getenv("ARI_STAGE3_LIQUIDATION_MAP_MAX_AGE_MS", "300000"))
+    except ValueError:
+        raise Stage3AdapterError("ARI_STAGE3_LIQUIDATION_MAP_MAX_AGE_MS must be an integer") from None
+    if max_age <= 0:
+        raise Stage3AdapterError("ARI_STAGE3_LIQUIDATION_MAP_MAX_AGE_MS must be positive")
     age = now - as_of_ms
     if age < 0 or age > max_age:
         raise Stage3AdapterError("Liquidation map snapshot is stale or timestamp is in the future")
