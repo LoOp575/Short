@@ -2,6 +2,7 @@ import unittest
 from unittest.mock import patch
 
 from market_scanner import market_universe, parse_binance_klines, _scan_one
+from ari_engine import analyze_rebound_sideways, candidate_from_rolling_24h
 from index import app
 from fastapi.testclient import TestClient
 
@@ -64,35 +65,65 @@ class MarketScannerTests(unittest.TestCase):
         result = market_universe()
         self.assertEqual(len(result), 125)
 
+    @patch("market_scanner.persist_scan_event")
     @patch("market_scanner.monitor_post_sideways")
     @patch("market_scanner.analyze_rebound_sideways")
     @patch("market_scanner._fetch_candles")
-    def test_scanner_attaches_post_sideways_monitor_before_sideways_confirmation(
-        self, fetch_candles, analyze_stage, monitor
+    def test_stage1_uses_native_15m_history_and_defers_5m_followups(
+        self, fetch_candles, analyze_stage, monitor, persist
     ):
         now = 1_800_000_000_000
         fetch_candles.return_value = [{
-            "timestamp": now + i * 300_000,
-            "close_time": now + i * 300_000 + 299_999,
+            "timestamp": now + i * 900_000,
+            "close_time": now + i * 900_000 + 899_999,
             "open": 100.0, "high": 101.0, "low": 99.0, "close": 100.0,
             "volume": 100.0, "taker_buy_volume": 52.0,
-        } for i in range(576)]
+        } for i in range(220)]
         analyze_stage.return_value = {
             "state": "REBOUND_ACTIVE",
-            "event": {"timestamp_ms": now + 287 * 300_000 + 299_999},
+            "event": {"timestamp_ms": now + 190 * 900_000 + 899_999},
             "rebound": {"passed": False, "rebound_from_24h_low_pct": 2.0},
-        }
-        monitor.return_value = {
-            "state": "SIDEWAYS_MONITORING",
-            "anchor": {"range_high": 101.0, "range_low": 99.0},
         }
         result = _scan_one({
             "symbol": "TESTUSDT", "last_price": 100.0,
             "quote_volume_24h": 1_000_000.0, "change_24h_pct": 0.0,
         })
         self.assertEqual(result["state"], "REBOUND_ACTIVE")
-        self.assertEqual(result["post_sideways"]["state"], "SIDEWAYS_MONITORING")
-        monitor.assert_called_once()
+        self.assertEqual(result["stage1_timeframe"], "15m")
+        self.assertEqual(result["candles_15m"], 220)
+        self.assertEqual(result["candles_5m"], 0)
+        fetch_candles.assert_called_once_with("TESTUSDT", "15m", 220, 900_000)
+        self.assertEqual(analyze_stage.call_args.kwargs["interval_ms"], 900_000)
+        self.assertEqual(analyze_stage.call_args.kwargs["as_of_ms"], fetch_candles.return_value[-1]["close_time"])
+        monitor.assert_not_called()
+        persist.assert_called_once()
+
+    def test_stage1_reports_correct_minimum_for_selected_timeframe(self):
+        candles = [{
+            "timestamp": i * 900_000,
+            "close_time": i * 900_000 + 899_999,
+            "open": 100.0, "high": 101.0, "low": 99.0, "close": 100.0,
+            "volume": 100.0,
+        } for i in range(203)]
+        result = analyze_rebound_sideways(candles, interval_ms=900_000)
+        self.assertEqual(result["state"], "INSUFFICIENT_DATA")
+        self.assertEqual(result["required_candles"], 204)
+
+    def test_rolling_24h_low_excludes_candle_at_exact_window_start(self):
+        start = 1_800_000_000_000
+        candles = [{
+            "timestamp": start + i * 900_000,
+            "close_time": start + i * 900_000 + 899_999,
+            "open": 10.0, "high": 10.5,
+            "low": 1.0 if i == 0 else 10.0,
+            "close": 10.0, "volume": 100.0,
+        } for i in range(97)]
+        result = candidate_from_rolling_24h(
+            candles, price=10.3, as_of_ms=candles[-1]["close_time"],
+            min_rebound_pct=3.0, interval_ms=900_000,
+        )
+        self.assertAlmostEqual(result["low_24h"], 10.0)
+        self.assertAlmostEqual(result["rebound_from_24h_low_pct"], 3.0, places=6)
 
     @patch("index.scan_market")
     def test_market_scan_endpoint_returns_unlimited_futures_scan(self, scan_market_mock):
