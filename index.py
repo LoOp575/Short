@@ -197,6 +197,7 @@ def scan(payload: dict[str, Any]) -> dict[str, Any]:
             else:
                 result["gateflow"] = {"status": "WAITING_FOR_POST_REBOUND_HISTORY", "detected": False, "timeframe": "15m", "available_closed_candles": len(post_event_15m), "required_closed_candles": 101, "analysis_window": "fully_post_rebound_native_15m", "event_timestamp_ms": int(event_ts)}
         result["behavior"] = classify_behavior(stage, result.get("anomaly"), result.get("gateflow"))
+        result["post_sideways"] = post_sideways
         result["event_lifecycle"] = build_event_lifecycle(
             str(payload.get("symbol", "UNKNOWN")), stage,
             anomaly=result.get("anomaly"), gateflow=result.get("gateflow"),
