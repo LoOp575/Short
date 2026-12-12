@@ -131,7 +131,7 @@ def gateflow(payload: dict[str, Any]) -> dict[str, Any]:
 
 @app.post("/api/scan")
 def scan(payload: dict[str, Any]) -> dict[str, Any]:
-    """Run the strategy in order: rebound -> sideways -> anomaly."""
+    """Run rebound, sideways, anomaly, behavior and post-sideways monitoring."""
     candles = payload.get("candles")
     if not isinstance(candles, list) or not candles:
         raise HTTPException(status_code=422, detail="'candles' must be a non-empty array")
