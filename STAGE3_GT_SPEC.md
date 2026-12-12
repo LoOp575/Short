@@ -76,13 +76,14 @@ The function is implemented. Actual EV is deferred until Stage 4 defines TP/SL o
 ## Runtime configuration
 
 Required:
-- `ARI_STAGE3_LIQUIDATION_MAP_URL`: URL template with a literal `{symbol}` placeholder. The JSON response must contain `short_liq_above`, `long_liq_below`, `quote_asset: "USDT"`, and `as_of_ms`. Optional `data` wrapper is accepted.
+- CoinBoss is the default liquidation-map provider: `GET https://www.coinboss.com/api/liq-map?symbol={BASE_ASSET}&range=1d`. The adapter validates the returned `symbol`, `updatedAt`, `currentPrice`, and price bins, sums bins below current price as `long_liq_below`, and sums bins at/above current price as `short_liq_above`. Values are USD model estimates, explicitly tagged `MODEL_ESTIMATED`, not exchange-reported positions. Symbols not covered by CoinBoss or invalid/stale maps remain waiting.
+- Optional override `ARI_STAGE3_LIQUIDATION_MAP_URL`: URL template with a literal `{symbol}` placeholder. The JSON response must contain `short_liq_above`, `long_liq_below`, `quote_asset: "USD" | "USDT"`, and `as_of_ms`. Optional `data` wrapper is accepted.
 - `ARI_STAGE3_LAMBDA_FLOW`: signed finite coefficient, in daily-return units per unit liquidity pressure.
 
 Optional:
 - `ARI_STAGE3_LIQUIDATION_MAP_API_KEY`
 - `ARI_STAGE3_LIQUIDATION_MAP_KEY_HEADER` (defaults to `X-API-KEY`)
-- `ARI_STAGE3_LIQUIDATION_MAP_MAX_AGE_MS` (defaults to 300000)
+- `ARI_STAGE3_LIQUIDATION_MAP_MAX_AGE_MS` (defaults to 1800000, allowing CoinBoss's staggered refresh window)
 - `ARI_STAGE3_SCENARIO_BAND_PCT` (otherwise derived from the historical one-sigma seven-day return band)
 
 The scanner sends 90 closed daily candles to Stage 3 and the chart. Stage 3 requires at least 31 closed daily candles. Only Stage 2 PASS candidates are eligible.
@@ -104,5 +105,5 @@ The scanner does not deploy the migration or change Supabase schema automaticall
 - No order execution.
 - No TP/SL decision in Stage 3.
 - GBM assumes constant drift and volatility over the selected horizon; output is a model distribution, not a guaranteed price forecast.
-- GitHub Actions run #125 completed successfully: 90 unit tests passed. The tests include GT formulas, scenario probabilities, closed-candle ordering/gap validation, data adapters, symbol-aware calibration, and sample persistence.
+- GitHub Actions run #125 completed successfully before CoinBoss integration: 90 unit tests passed. CoinBoss adapter tests are added in the current branch and must pass in the next workflow run before this integration is considered validated.
 - Stage 3 has not been merged or deployed to production.
