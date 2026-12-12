@@ -102,9 +102,10 @@ def calibrate_lambda_walk_forward(
 
 
 def derive_scenario_band_pct(closes: list[float], *, horizon_days: int = 7) -> dict[str, Any]:
-    """Derive a transparent one-standard-deviation historical log-return band.
+    """Derive a transparent one-standard-deviation historical simple-return band.
 
-    Uses all available overlapping horizon log returns from closed daily closes.
+    Uses all available overlapping horizon simple returns from closed daily closes,
+    matching the terminal simple-return classifier in the Monte Carlo engine.
     This is a descriptive volatility band, not a trained or guaranteed boundary.
     """
     if horizon_days < 1:
@@ -115,7 +116,7 @@ def derive_scenario_band_pct(closes: list[float], *, horizon_days: int = 7) -> d
     if len(prices) < horizon_days + 3:
         raise Stage3CalibrationError("Not enough daily closes to derive the scenario band")
     returns = [
-        log(prices[index] / prices[index - horizon_days])
+        (prices[index] / prices[index - horizon_days]) - 1.0
         for index in range(horizon_days, len(prices))
     ]
     band = stdev(returns) * 100.0 if len(returns) > 1 else abs(returns[0]) * 100.0
@@ -123,7 +124,7 @@ def derive_scenario_band_pct(closes: list[float], *, horizon_days: int = 7) -> d
         raise Stage3CalibrationError("Historical scenario band is zero or invalid")
     return {
         "scenario_band_pct": band,
-        "method": "one_standard_deviation_over_7d_log_returns",
+        "method": "one_standard_deviation_over_7d_simple_returns",
         "horizon_days": horizon_days,
         "observations": len(returns),
         "production_parameter": False,
