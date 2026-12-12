@@ -52,7 +52,11 @@ class GTFormulaTests(unittest.TestCase):
         )
         probabilities = result["probabilities"]
         self.assertAlmostEqual(probabilities["pump"] + probabilities["sideway"] + probabilities["dump"], 1.0)
-        self.assertEqual(len(result["scenarios"]["pump"]["path"]), 8)
+        for scenario in result["scenarios"].values():
+            if scenario["count"] > 0:
+                self.assertEqual(len(scenario["path"]), 8)
+            else:
+                self.assertEqual(scenario["path"], [])
         self.assertEqual(result["horizon_days"], 7)
 
     def test_signed_lambda_is_allowed_when_calibration_is_negative(self):
