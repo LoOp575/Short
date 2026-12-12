@@ -228,7 +228,7 @@ def scan_market(limit: int = 20) -> dict[str, Any]:
         "ok": True,
         "exchange": "BINANCE_SPOT",
         "quote_asset": "USDT",
-        "strategy": "rebound_3pct -> sideways_5m -> CYT_WhaleGlass_anomaly -> GateFlow_15m",
+        "strategy": "rebound_3pct -> sideways_5m -> anomaly_classifier -> GateFlow_15m -> post_sideways_monitor",
         "scanned_at_ms": int(time.time() * 1000),
         "duration_ms": int((time.time() - started) * 1000),
         "summary": {
