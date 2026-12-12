@@ -420,8 +420,12 @@ def analyze_stage2(
     positive_close_share = positive_close_days / (DAILY_WINDOW_SIZE - 1)
 
     red_flag = bool(instability["red_flag"])
-    if low_quality_growth or billing_distortion or red_flag:
-        cyt_verdict = "AVOID" if low_quality_growth or red_flag else "NO_SIGNAL"
+    if low_quality_growth:
+        cyt_verdict = "AVOID"
+    elif billing_distortion:
+        cyt_verdict = "NO_SIGNAL"
+    elif red_flag:
+        cyt_verdict = "AVOID"
     elif (
         sdr_score >= LONG_SDR
         and p_acc >= LONG_PACC
