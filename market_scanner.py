@@ -36,6 +36,7 @@ from ari_stage3_calibration import derive_scenario_band_pct, Stage3CalibrationEr
 from ari_stage3_memory import persist_stage3_daily_sample, complete_stage3_forward_outcomes
 
 BASE_URL = "https://fapi.binance.com"
+FUTURES_BASE_URLS = (BASE_URL, "https://fapi1.binance.com")
 STABLE_BASES = {
     "USDC", "BUSD", "FDUSD", "TUSD", "USDP", "DAI", "USDE",
     "USDS", "UST", "USTC", "EUR", "TRY", "BRL", "GBP", "AUD",
@@ -62,42 +63,48 @@ def _get_json(path: str, params: dict[str, Any] | None = None) -> Any:
 
 
 def _get_futures_json(path: str, params: dict[str, Any] | None = None) -> Any:
-    """Fetch Futures data with bounded retry for transient rate/server errors."""
+    """Fetch Futures data with bounded retry and official-host failover."""
     query = "?" + urlencode(params) if params else ""
-    url = BASE_URL + path + query
-    for attempt in range(3):
-        request = Request(
-            url,
-            headers={"Accept": "application/json", "User-Agent": USER_AGENT},
-        )
-        try:
-            with urlopen(request, timeout=12) as response:
-                return json.loads(response.read().decode("utf-8"))
-        except HTTPError as exc:
-            # HTTP 418 is Binance's IP-ban response. Repeating immediately only
-            # increases pressure, so surface it clearly instead of retrying.
-            if exc.code == 418:
-                raise MarketDataError(
-                    "Binance USD-M Futures rate protection returned HTTP 418; "
-                    "the scan was throttled. Retry after the exchange cool-down."
-                ) from exc
-            retryable = exc.code == 429 or exc.code in (500, 502, 503, 504)
-            if not retryable or attempt == 2:
-                raise MarketDataError(
-                    f"Binance USD-M Futures request failed: HTTP {exc.code}"
-                ) from exc
-            retry_after = exc.headers.get("Retry-After") if exc.headers else None
+    last_error: Exception | None = None
+    for host_index, base_url in enumerate(FUTURES_BASE_URLS):
+        url = base_url + path + query
+        for attempt in range(3):
+            request = Request(
+                url,
+                headers={"Accept": "application/json", "User-Agent": USER_AGENT},
+            )
             try:
-                delay = min(max(float(retry_after), 0.25), 8.0) if retry_after else (0.5 * (2 ** attempt))
-            except (TypeError, ValueError):
-                delay = 0.5 * (2 ** attempt)
-            time.sleep(delay)
-        except (URLError, TimeoutError, json.JSONDecodeError) as exc:
-            if attempt == 2:
-                raise MarketDataError(f"Binance USD-M Futures request failed: {exc}") from exc
-            time.sleep(0.5 * (2 ** attempt))
-    raise MarketDataError("Binance USD-M Futures request exhausted retries")
-
+                with urlopen(request, timeout=12) as response:
+                    return json.loads(response.read().decode("utf-8"))
+            except HTTPError as exc:
+                last_error = exc
+                # Binance 418/429 can be host-specific. Move to the documented
+                # alternate Futures hostname before declaring the whole scan down.
+                if exc.code in (418, 429) and host_index + 1 < len(FUTURES_BASE_URLS):
+                    break
+                retryable = exc.code == 429 or exc.code in (500, 502, 503, 504)
+                if not retryable or attempt == 2:
+                    raise MarketDataError(
+                        f"Binance USD-M Futures request failed: HTTP {exc.code}"
+                    ) from exc
+                retry_after = exc.headers.get("Retry-After") if exc.headers else None
+                try:
+                    delay = min(max(float(retry_after), 0.25), 8.0) if retry_after else (0.5 * (2 ** attempt))
+                except (TypeError, ValueError):
+                    delay = 0.5 * (2 ** attempt)
+                time.sleep(delay)
+            except (URLError, TimeoutError, json.JSONDecodeError) as exc:
+                last_error = exc
+                if attempt == 2:
+                    break
+                time.sleep(0.5 * (2 ** attempt))
+    if isinstance(last_error, HTTPError):
+        raise MarketDataError(
+            f"Binance USD-M Futures request failed after official-host failover: HTTP {last_error.code}"
+        ) from last_error
+    raise MarketDataError(
+        f"Binance USD-M Futures request failed after official-host failover: {last_error}"
+    ) from last_error
 
 def market_universe() -> list[dict[str, Any]]:
     """Return every trading USDT-margined perpetual with >=3% 24h-low rebound.
