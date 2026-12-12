@@ -91,7 +91,6 @@ def _normalize_candles(
             "quote_volume": ("quote_volume", "quoteVolume"),
             "trades": ("trades", "numberOfTrades"),
             "taker_buy_volume": ("taker_buy_volume", "takerBuyBase"),
-            "taker_buy_quote_volume": ("taker_buy_quote_volume", "takerBuyQuote"),
         }
         row: dict[str, float] = {}
         for field, keys in aliases.items():
@@ -494,7 +493,9 @@ def analyze_stage2(
         },
         "scores": {
             "demand_quality_qdr": round(qdr_score, 2),
+            "demand_quality_raw": round(qdr_raw, 8),
             "signal_demand_sdr": round(sdr_score, 2),
+            "signal_demand_raw": round(sdr_raw, 8),
             "probability_accumulation_p_acc": round(p_acc, 4),
             "p_acc_logit": round(z_value, 6),
         },
