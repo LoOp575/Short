@@ -14,6 +14,7 @@ from fastapi.responses import HTMLResponse
 from ari_anomaly import analyze_anomalies
 from ari_gateflow import detect_gateflow
 from market_scanner import MarketDataError, scan_market
+from ari_lifecycle import build_event_lifecycle
 from ari_engine import (
     analyze_ari,
     analyze_rebound_sideways,
@@ -148,6 +149,10 @@ def scan(payload: dict[str, Any]) -> dict[str, Any]:
             return {
                 "state": stage.get("state", "UNRESOLVED"),
                 "rebound_sideways": stage,
+                "event_lifecycle": build_event_lifecycle(
+                    str(payload.get("symbol", "UNKNOWN")), stage,
+                    observed_at_ms=payload.get("now_ms", payload.get("as_of_ms"))
+                ),
                 "anomaly": None,
                 "anomaly_skipped": True,
                 "reason": "Anomaly scan only runs after rebound and sideways confirmation.",
@@ -186,6 +191,11 @@ def scan(payload: dict[str, Any]) -> dict[str, Any]:
                 result["gateflow"]["event_timestamp_ms"] = int(event_ts)
             else:
                 result["gateflow"] = {"status": "WAITING_FOR_POST_REBOUND_HISTORY", "detected": False, "timeframe": "15m", "available_closed_candles": len(post_event_15m), "required_closed_candles": 101, "analysis_window": "fully_post_rebound_native_15m", "event_timestamp_ms": int(event_ts)}
+        result["event_lifecycle"] = build_event_lifecycle(
+            str(payload.get("symbol", "UNKNOWN")), stage,
+            anomaly=result.get("anomaly"), gateflow=result.get("gateflow"),
+            observed_at_ms=payload.get("now_ms", payload.get("as_of_ms"))
+        )
         return result
     except (TypeError, ValueError) as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
