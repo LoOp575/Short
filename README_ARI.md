@@ -152,7 +152,7 @@ Rules:
 - The prior 96-bar taker-flow baseline must be ready before classification; otherwise the result remains unresolved.
 - Bullish and bearish evidence, context, reason codes, data-quality flags and classifier version are returned separately.
 - `probability` is always null and `is_trade_signal` is always false.
-- `BREAKOUT_CONFIRMED` and `REVERSAL_CONFIRMED` are deliberately deferred: the current pipeline does not yet monitor candles after sideways confirmation for range-break/reclaim outcomes.
+- `BREAKOUT_CONFIRMED`, `BEARISH_BREAKDOWN_CONFIRMED`, failed range excursions and `REVERSAL_CONFIRMED` are emitted separately by the Stage 3 post-sideways monitor. The behavior classifier remains focused on consolidation/anomaly evidence.
 - All behavior rules and inherited thresholds are provisional until event-conditioned historical backtest, walk-forward and holdout validation.
 
 The dashboard adds a Behavior interpretation column and expands Coin Review with the classifier's interpretation and supporting evidence. This is a research explanation, not a buy/sell recommendation.
