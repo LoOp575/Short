@@ -55,6 +55,22 @@ class GTFormulaTests(unittest.TestCase):
         self.assertEqual(len(result["scenarios"]["pump"]["path"]), 8)
         self.assertEqual(result["horizon_days"], 7)
 
+    def test_signed_lambda_is_allowed_when_calibration_is_negative(self):
+        result = analyze_gt_probability(
+            daily_candles(),
+            spot_flow=0.25,
+            oi_flow=0.10,
+            short_liq_above=80_000,
+            long_liq_below=20_000,
+            lambda_flow=-0.001,
+            scenario_band_pct=2.0,
+            horizon_days=7,
+            simulations=500,
+            seed=7,
+            now_ms=100 * 86_400_000,
+        )
+        self.assertLess(result["gt_inputs"]["lambda_flow"], 0)
+
     def test_flow_must_be_normalized(self):
         with self.assertRaises(Stage3DataError):
             liquidity_pressure(1.5, 0, 0)
