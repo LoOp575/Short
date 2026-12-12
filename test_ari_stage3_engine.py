@@ -75,6 +75,28 @@ class GTFormulaTests(unittest.TestCase):
         )
         self.assertLess(result["gt_inputs"]["lambda_flow"], 0)
 
+    def test_daily_candle_timestamps_must_be_strictly_increasing(self):
+        candles = daily_candles()
+        candles[20], candles[21] = candles[21], candles[20]
+        with self.assertRaisesRegex(Stage3DataError, "strictly increasing"):
+            analyze_gt_probability(
+                candles, spot_flow=0.1, oi_flow=0.1,
+                short_liq_above=100, long_liq_below=50,
+                lambda_flow=0.001, scenario_band_pct=2.0,
+                simulations=100, now_ms=100 * 86_400_000,
+            )
+
+    def test_daily_candle_gaps_are_rejected(self):
+        candles = daily_candles()
+        candles[30]["timestamp"] += 86_400_000
+        with self.assertRaisesRegex(Stage3DataError, "gaps or irregular"):
+            analyze_gt_probability(
+                candles, spot_flow=0.1, oi_flow=0.1,
+                short_liq_above=100, long_liq_below=50,
+                lambda_flow=0.001, scenario_band_pct=2.0,
+                simulations=100, now_ms=100 * 86_400_000,
+            )
+
     def test_flow_must_be_normalized(self):
         with self.assertRaises(Stage3DataError):
             liquidity_pressure(1.5, 0, 0)
