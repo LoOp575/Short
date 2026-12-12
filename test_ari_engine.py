@@ -195,6 +195,35 @@ class AriEngineTests(unittest.TestCase):
         self.assertFalse(result["sideways"]["multi_scale_1m_used"])
 
 
+    def test_rebound_sideways_pipeline_supports_native_15m_candles(self):
+        start = 1_800_000_000_000
+        candles = []
+        for i in range(110):
+            if i < 96:
+                close = 101.0
+                low, high = 100.0, 101.2
+            elif i == 96:
+                close = 104.0
+                low, high = 103.8, 104.2
+            else:
+                close = 104.01 if i % 2 else 103.99
+                low, high = 103.98, 104.02
+            candles.append({
+                "timestamp": start + i * 900_000,
+                "close_time": start + i * 900_000 + 899_999,
+                "open": close, "high": high, "low": low,
+                "close": close, "volume": 1000.0,
+            })
+        result = analyze_rebound_sideways(
+            candles,
+            price=104.0,
+            as_of_ms=candles[-1]["close_time"],
+            interval_ms=900_000,
+        )
+        self.assertEqual(result["event"]["status"], "REBOUND_CONFIRMED", msg=str(result))
+        self.assertEqual(result["sideways"]["timeframe"], "15m")
+        self.assertEqual(result["state"], "SIDEWAYS_CONFIRMED", msg=str(result))
+
     def test_anomaly_detects_whaleglass_taker_flow_outlier(self):
         start = 1_800_000_000_000
         candles = []
