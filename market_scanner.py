@@ -8,6 +8,7 @@ Only closed native 5m/15m candles are passed into the intraday engines; Stage 2 
 from __future__ import annotations
 
 import json
+import os
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from typing import Any
@@ -23,6 +24,14 @@ from ari_classifier import classify_behavior
 from ari_monitor import monitor_post_sideways
 from ari_memory import persist_scan_event
 from ari_stage2_engine import analyze_stage2, Stage2DataError
+from ari_stage3_engine import analyze_gt_probability, Stage3DataError
+from ari_stage3_data import (
+    Stage3AdapterError,
+    fetch_spot_flow,
+    fetch_oi_flow,
+    fetch_liquidation_notionals,
+)
+from ari_stage3_calibration import derive_scenario_band_pct, Stage3CalibrationError
 
 BASE_URL = "https://fapi.binance.com"
 STABLE_BASES = {
@@ -218,31 +227,111 @@ def _scan_one(ticker: dict[str, Any]) -> dict[str, Any]:
                     now_ms=int(time.time() * 1000),
                 )
                 if result["stage2"].get("forward_to_stage3") is True:
+                    now_ms = int(time.time() * 1000)
+                    stage3_candles = candles_1d[-90:]
                     result["candles_1d_chart"] = [
                         {key: candle[key] for key in ("timestamp", "open", "high", "low", "close")}
-                        for candle in candles_1d[-30:]
+                        for candle in stage3_candles
                     ]
-                    result["stage3"] = {
+                    stage3_inputs: dict[str, Any] = {}
+                    missing: list[str] = []
+
+                    try:
+                        stage3_inputs["spot_flow"] = fetch_spot_flow(symbol, now_ms=now_ms)
+                    except Stage3AdapterError as exc:
+                        missing.append("SpotFlow: " + str(exc))
+                    try:
+                        stage3_inputs["oi_flow"] = fetch_oi_flow(symbol, now_ms=now_ms)
+                    except Stage3AdapterError as exc:
+                        missing.append("OIFlow: " + str(exc))
+                    try:
+                        stage3_inputs["liquidation_map"] = fetch_liquidation_notionals(symbol, now_ms=now_ms)
+                    except Stage3AdapterError as exc:
+                        missing.append("Liquidation Map: " + str(exc))
+
+                    lambda_raw = os.getenv("ARI_STAGE3_LAMBDA_FLOW", "").strip()
+                    lambda_flow = None
+                    if lambda_raw:
+                        try:
+                            lambda_flow = float(lambda_raw)
+                        except ValueError:
+                            missing.append("Lambda: ARI_STAGE3_LAMBDA_FLOW must be numeric")
+                    else:
+                        missing.append("Lambda: belum ada hasil kalibrasi walk-forward di ARI_STAGE3_LAMBDA_FLOW")
+
+                    band_raw = os.getenv("ARI_STAGE3_SCENARIO_BAND_PCT", "").strip()
+                    scenario_band_pct = None
+                    band_meta = None
+                    if band_raw:
+                        try:
+                            scenario_band_pct = float(band_raw)
+                            if scenario_band_pct <= 0:
+                                raise ValueError
+                            band_meta = {"method": "explicit_environment_parameter", "production_parameter": True}
+                        except ValueError:
+                            missing.append("Scenario band: ARI_STAGE3_SCENARIO_BAND_PCT harus angka positif")
+                    else:
+                        try:
+                            band_meta = derive_scenario_band_pct(
+                                [float(candle["close"]) for candle in stage3_candles],
+                                horizon_days=7,
+                            )
+                            scenario_band_pct = band_meta["scenario_band_pct"]
+                        except Stage3CalibrationError as exc:
+                            missing.append("Scenario band: " + str(exc))
+
+                    stage3_base = {
                         "stage": 3,
                         "model": "ARI-Stage3-GT-Liquidity-GBM",
-                        "status": "WAITING_FOR_LIQUIDITY_INPUT_ADAPTER",
-                        "probability_ready": False,
                         "horizon_days": 7,
+                        "probability_ready": False,
+                        "inputs": {
+                            "spot_flow": stage3_inputs.get("spot_flow"),
+                            "oi_flow": stage3_inputs.get("oi_flow"),
+                            "liquidation_map": stage3_inputs.get("liquidation_map"),
+                            "lambda_flow": lambda_flow,
+                            "scenario_band": band_meta,
+                        },
                         "required_inputs": [
-                            "spot_flow_normalized",
-                            "oi_flow_normalized",
-                            "short_liq_above",
-                            "long_liq_below",
-                            "lambda_flow",
-                            "scenario_band_pct",
+                            "SpotFlow dari Binance Spot taker-buy quote flow",
+                            "OIFlow dari perubahan open interest value Binance USD-M",
+                            "ShortLiqAbove dan LongLiqBelow dari liquidation map dengan notional USDT",
+                            "Lambda hasil kalibrasi historis walk-forward",
                         ],
-                        "reason": (
-                            "GT formula engine is implemented, but live Stage 3 output "
-                            "is held until normalized spot/OI flows, a genuine liquidation-level "
-                            "map, and calibrated lambda/scenario thresholds are supplied. "
-                            "Historical force orders are not treated as a future liquidation map."
-                        ),
                     }
+                    if not missing and lambda_flow is not None and scenario_band_pct is not None:
+                        try:
+                            forecast = analyze_gt_probability(
+                                stage3_candles,
+                                spot_flow=stage3_inputs["spot_flow"]["value"],
+                                oi_flow=stage3_inputs["oi_flow"]["value"],
+                                short_liq_above=stage3_inputs["liquidation_map"]["short_liq_above"],
+                                long_liq_below=stage3_inputs["liquidation_map"]["long_liq_below"],
+                                lambda_flow=lambda_flow,
+                                scenario_band_pct=scenario_band_pct,
+                                symbol=symbol,
+                                now_ms=now_ms,
+                            )
+                            result["stage3"] = {
+                                **stage3_base,
+                                **forecast,
+                                "status": "FORECAST_READY",
+                                "probability_ready": True,
+                                "inputs": stage3_base["inputs"],
+                                "scenario_band": band_meta,
+                            }
+                        except (Stage3DataError, TypeError, ValueError, KeyError) as exc:
+                            result["stage3"] = {
+                                **stage3_base,
+                                "status": "FORECAST_INPUT_INVALID",
+                                "reason": str(exc),
+                            }
+                    else:
+                        result["stage3"] = {
+                            **stage3_base,
+                            "status": "WAITING_FOR_REQUIRED_INPUTS",
+                            "reason": " | ".join(missing),
+                        }
                 else:
                     result["stage3"] = {
                         "stage": 3,
@@ -351,7 +440,7 @@ def scan_market() -> dict[str, Any]:
         "exchange": "BINANCE_USDM_FUTURES",
         "market_type": "USDT_PERPETUAL",
         "quote_asset": "USDT",
-        "strategy": "all_USDT_perpetuals -> 24h_low_rebound_3pct -> sideways_5m -> Stage2_CYT_daily_90candle -> anomaly_classifier -> GateFlow_15m -> post_sideways_monitor",
+        "strategy": "all_USDT_perpetuals -> 24h_low_rebound_3pct -> sideways_5m -> Stage2_CYT_daily_90candle -> Stage3_GT_7d_probability_for_STAGE2_PASS_only -> anomaly_classifier -> GateFlow_15m -> post_sideways_monitor",
         "scanned_at_ms": int(time.time() * 1000),
         "duration_ms": int((time.time() - started) * 1000),
         "summary": {
@@ -367,7 +456,8 @@ def scan_market() -> dict[str, Any]:
             "stage2_watch": sum(1 for row in results if (row.get("stage2") or {}).get("ok") is True and (row.get("stage2") or {}).get("decision") == "WATCH"),
             "stage2_fail": sum(1 for row in results if (row.get("stage2") or {}).get("ok") is True and (row.get("stage2") or {}).get("decision") == "FAIL"),
             "stage2_data_unavailable": sum(1 for row in results if (row.get("stage2") or {}).get("status") == "DAILY_HISTORY_UNAVAILABLE"),
-            "stage3_ready": sum(1 for row in results if (row.get("stage2") or {}).get("forward_to_stage3") is True),
+            "stage3_ready": sum(1 for row in results if (row.get("stage3") or {}).get("probability_ready") is True),
+            "stage3_waiting": sum(1 for row in results if (row.get("stage3") or {}).get("status") == "WAITING_FOR_REQUIRED_INPUTS"),
             "behavior_classified": sum(1 for row in results if (row.get("behavior") or {}).get("state") not in (None, "UNRESOLVED")),
             "possible_accumulation": sum(1 for row in results if (row.get("behavior") or {}).get("state") == "POSSIBLE_ACCUMULATION"),
             "possible_distribution": sum(1 for row in results if (row.get("behavior") or {}).get("state") == "POSSIBLE_DISTRIBUTION"),
