@@ -65,7 +65,8 @@ function renderRows(){
   const reb=document.createElement("td");reb.textContent=pct(reboundPct(r));reb.className=passedRebound(r)?"positive":"muted";tr.append(reb);
   const side=document.createElement("td");side.append(badge(r.state==="SIDEWAYS_CONFIRMED"?"CONFIRMED":r.state==="REBOUND_ACTIVE"?"ACTIVE":"—",r.state==="SIDEWAYS_CONFIRMED"?"good":r.state==="REBOUND_ACTIVE"?"warn":""));tr.append(side);
   const anomaly=document.createElement("td");anomaly.textContent=r.anomaly?.state||"—";anomaly.className=r.anomaly?"":"muted";tr.append(anomaly);
-  const behavior=document.createElement("td");const behaviorState=r.behavior?.state||"UNRESOLVED";behavior.append(badge(behaviorState,behaviorState==="HEALTHY_SIDEWAYS"||behaviorState==="POSSIBLE_ACCUMULATION"?"good":behaviorState==="POSSIBLE_DISTRIBUTION"||behaviorState==="ABNORMAL_VOLUME_OR_FLOW"?"warn":""));tr.append(behavior);\n  const gate=document.createElement("td");gate.append(badge(r.gateflow?.detected?(r.gateflow.tier||"DETECTED"):r.gateflow?.status||"—",r.gateflow?.detected?"good":""));tr.append(gate);
+  const behavior=document.createElement("td");const behaviorState=r.behavior?.state||"UNRESOLVED";behavior.append(badge(behaviorState,behaviorState==="HEALTHY_SIDEWAYS"||behaviorState==="POSSIBLE_ACCUMULATION"?"good":behaviorState==="POSSIBLE_DISTRIBUTION"||behaviorState==="ABNORMAL_VOLUME_OR_FLOW"?"warn":""));tr.append(behavior);
+  const gate=document.createElement("td");gate.append(badge(r.gateflow?.detected?(r.gateflow.tier||"DETECTED"):r.gateflow?.status||"—",r.gateflow?.detected?"good":""));tr.append(gate);
   const state=document.createElement("td");let label=r.gateflow?.detected?"GATEFLOW":r.state==="SIDEWAYS_CONFIRMED"?"SIDEWAYS":passedRebound(r)?"REBOUND":r.state||"—";state.append(badge(label,r.gateflow?.detected||r.state==="SIDEWAYS_CONFIRMED"?"good":passedRebound(r)?"warn":r.state==="SCAN_ERROR"?"bad":""));tr.append(state);
   const reviewCell=document.createElement("td");const reviewBtn=document.createElement("button");reviewBtn.className="review-btn";reviewBtn.type="button";reviewBtn.textContent="REVIEW ↗";reviewBtn.addEventListener("click",ev=>{ev.stopPropagation();selectRow(r)});reviewCell.append(reviewBtn);tr.append(reviewCell);
   body.append(tr);
@@ -120,7 +121,14 @@ function selectRow(row){
   reviewLine(root,"GateFlow terdeteksi dengan tier "+(gate.tier||"—")+". Polanya mencari lonjakan gross sell, kondisi MFI lemah, lalu reclaim oleh gross buy dengan close yang pulih. Deteksi historis ini bukan instruksi entry.");
   reviewList(root,["Sell spike: "+fmt(gate.sell_multiple,2)+"x median historis; MFI(14): "+fmt(gate.mfi14,1),"Gross buy / sell: "+fmt(gate.buy_sell_ratio,3)+"; kenaikan dari spike: "+pct(gate.rise_from_spike_pct),"Harga referensi reclaim: "+fmt(gate.price,8)]);
  }else reviewLine(root,"GateFlow: "+(gate.status||"belum dijalankan")+". "+(gate.reason||"Belum ada pola sell-spike lalu reclaim yang terkonfirmasi pada data native 15m."));
- const behavior=row.behavior||{};\n const hb=document.createElement("h3");hb.textContent="4. Behavior classifier";root.append(hb);\n reviewLine(root,"Hasil: "+(behavior.state||"UNRESOLVED")+". "+(behavior.interpretation||"Belum ada interpretasi classifier."));\n if(behavior.reason_codes?.length)reviewList(root,behavior.reason_codes.map(x=>"Reason: "+x));\n const ev=[...(behavior.bullish_evidence||[]),...(behavior.bearish_evidence||[])];\n if(ev.length)reviewList(root,ev.map(x=>x.source+": "+x.meaning));\n if(behavior.post_sideways_monitoring?.implemented===false)reviewLine(root,"Breakout/reversal belum diklasifikasikan: "+behavior.post_sideways_monitoring.reason);\n const h4=document.createElement("h3");h4.textContent="5. Kesimpulan dan risiko";root.append(h4);
+ const behavior=row.behavior||{};
+ const hb=document.createElement("h3");hb.textContent="4. Behavior classifier";root.append(hb);
+ reviewLine(root,"Hasil: "+(behavior.state||"UNRESOLVED")+". "+(behavior.interpretation||"Belum ada interpretasi classifier."));
+ if(behavior.reason_codes?.length)reviewList(root,behavior.reason_codes.map(x=>"Reason: "+x));
+ const ev=[...(behavior.bullish_evidence||[]),...(behavior.bearish_evidence||[])];
+ if(ev.length)reviewList(root,ev.map(x=>x.source+": "+x.meaning));
+ if(behavior.post_sideways_monitoring?.implemented===false)reviewLine(root,"Breakout/reversal belum diklasifikasikan: "+behavior.post_sideways_monitoring.reason);
+ const h4=document.createElement("h3");h4.textContent="5. Kesimpulan dan risiko";root.append(h4);
  let conclusion=row.state==="SIDEWAYS_CONFIRMED"?"Kandidat rebound + sideways. Tunggu bukti lanjutan; belum ada konfirmasi arah.":row.state==="REBOUND_ACTIVE"?"Rebound aktif, konsolidasi belum lengkap. Pantau ulang pada candle tertutup berikutnya.":row.state==="WAITING_FOR_REBOUND"?"Belum memenuhi ambang rebound 3%.":"Belum cukup bukti untuk klasifikasi kuat.";
  if(gate.detected)conclusion="GateFlow terdeteksi di atas struktur rebound/sideways. Tetap perlukan validasi risiko dan konfirmasi harga.";
  reviewLine(root,conclusion);
