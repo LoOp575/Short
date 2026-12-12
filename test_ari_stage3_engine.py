@@ -88,7 +88,8 @@ class GTFormulaTests(unittest.TestCase):
 
     def test_daily_candle_gaps_are_rejected(self):
         candles = daily_candles()
-        candles[30]["timestamp"] += 86_400_000
+        for candle in candles[30:]:
+            candle["timestamp"] += 86_400_000
         with self.assertRaisesRegex(Stage3DataError, "gaps or irregular"):
             analyze_gt_probability(
                 candles, spot_flow=0.1, oi_flow=0.1,
