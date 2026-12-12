@@ -269,9 +269,44 @@ def monitor_post_sideways(
             base["reason_codes"].append("OPPOSITE_RANGE_BREAK_AFTER_CONFIRMED_BREAKOUT")
             return base
 
-    if latest_confirmed and (
-        not latest_failure or latest_confirmed["timestamp_ms"] > latest_failure["timestamp_ms"]
+    last_close = close_values[-1]
+    latest_close_ms = _close_time(rows[-1])
+
+    # The current candle's state takes precedence over older failed attempts.
+    if last_close > high or last_close < low:
+        direction = "UP" if last_close > high else "DOWN"
+        if latest_confirmed and latest_confirmed["timestamp_ms"] == latest_close_ms:
+            base["direction"] = direction
+            base["breakout"] = latest_confirmed
+            base["activity_confirmation"] = latest_confirmed["activity"]
+            base["state"] = "BREAKOUT_CONFIRMED" if direction == "UP" else "BEARISH_BREAKDOWN_CONFIRMED"
+            base["reason_codes"].append("TWO_CLOSED_RANGE_BREAKS_WITH_FLOW_AND_VOLUME_CONFIRMATION")
+            return base
+        base["direction"] = direction
+        base["state"] = "BREAKOUT_PENDING_ACTIVITY"
+        base["reason_codes"].append("PRICE_OUTSIDE_RANGE_WITHOUT_FULL_TWO_BAR_ACTIVITY_CONFIRMATION")
+        if len(after) >= 2 and (
+            (direction == "UP" and close_values[-2] > high)
+            or (direction == "DOWN" and close_values[-2] < low)
+        ):
+            base["reason_codes"].append("TWO_CLOSES_PRESENT_ACTIVITY_CONFIRMATION_INCOMPLETE")
+            global_indices = (len(rows) - 2, len(rows) - 1)
+            base["activity_confirmation"] = _activity_confirmation(rows, global_indices, direction)
+        return base
+
+    if latest_failure and (
+        not latest_confirmed or latest_failure["timestamp_ms"] > latest_confirmed["timestamp_ms"]
     ):
+        base["direction"] = latest_failure["direction"]
+        base["failed_attempt"] = latest_failure
+        base["state"] = (
+            "FAILED_UPSIDE_BREAKOUT" if latest_failure["direction"] == "UP"
+            else "FAILED_DOWNSIDE_BREAKOUT"
+        )
+        base["reason_codes"].append("RANGE_EXCURSION_RETURNED_INSIDE_WITHIN_THREE_CLOSED_BARS")
+        return base
+
+    if latest_confirmed:
         base["direction"] = latest_confirmed["direction"]
         base["breakout"] = latest_confirmed
         base["activity_confirmation"] = latest_confirmed["activity"]
@@ -290,21 +325,6 @@ def monitor_post_sideways(
             else "FAILED_DOWNSIDE_BREAKOUT"
         )
         base["reason_codes"].append("RANGE_EXCURSION_RETURNED_INSIDE_WITHIN_THREE_CLOSED_BARS")
-        return base
-
-    last_close = close_values[-1]
-    if last_close > high or last_close < low:
-        direction = "UP" if last_close > high else "DOWN"
-        base["direction"] = direction
-        base["state"] = "BREAKOUT_PENDING_ACTIVITY"
-        base["reason_codes"].append("PRICE_OUTSIDE_RANGE_WITHOUT_FULL_TWO_BAR_ACTIVITY_CONFIRMATION")
-        if len(after) >= 2 and (
-            (direction == "UP" and close_values[-2] > high)
-            or (direction == "DOWN" and close_values[-2] < low)
-        ):
-            base["reason_codes"].append("TWO_CLOSES_PRESENT_ACTIVITY_CONFIRMATION_INCOMPLETE")
-            global_indices = (len(rows) - 2, len(rows) - 1)
-            base["activity_confirmation"] = _activity_confirmation(rows, global_indices, direction)
         return base
 
     base["state"] = "SIDEWAYS_MONITORING"
