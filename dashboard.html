@@ -52,7 +52,7 @@ const setApi=(ok,label)=>{$("apiDot").style.background=ok?"var(--green)":"var(--
 function stage(row){return row.rebound_sideways||{}}
 function reboundPct(row){return stage(row).rebound?.rebound_from_24h_low_pct}
 function passedRebound(row){return stage(row).rebound?.passed===true}
-function stateKey(row){if(row.post_sideways?.anchor)return"MONITOR";if(row.gateflow?.detected)return"GATEFLOW";if(row.stage2?.decision==="PASS")return"STAGE2_PASS";if(row.state==="SIDEWAYS_CONFIRMED")return"SIDEWAYS";if(passedRebound(row))return"REBOUND";if(row.state==="SCAN_ERROR")return"ERROR";return"ALL"}
+function stateKey(row){if(row.stage2?.decision==="PASS")return"STAGE2_PASS";if(row.post_sideways?.anchor)return"MONITOR";if(row.gateflow?.detected)return"GATEFLOW";if(row.state==="SIDEWAYS_CONFIRMED")return"SIDEWAYS";if(passedRebound(row))return"REBOUND";if(row.state==="SCAN_ERROR")return"ERROR";return"ALL"}
 function badge(label,kind=""){const s=document.createElement("span");s.className="status "+kind;s.textContent=label;return s}
 function renderRows(){
  const q=$("search").value.trim().toUpperCase(), f=$("filter").value;
