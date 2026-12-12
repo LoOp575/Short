@@ -42,7 +42,7 @@ class Stage3CalibrationTests(unittest.TestCase):
             closes.append(closes[-1] * (1.001 if index % 2 else 0.999))
         result = derive_scenario_band_pct(closes, horizon_days=7)
         self.assertGreater(result["scenario_band_pct"], 0)
-        self.assertEqual(result["method"], "one_standard_deviation_over_7d_log_returns")
+        self.assertEqual(result["method"], "one_standard_deviation_over_7d_simple_returns")
         self.assertFalse(result["production_parameter"])
 
 
