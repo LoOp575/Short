@@ -69,7 +69,7 @@ class AriApiTests(unittest.TestCase):
             "open": 100.0, "high": 100.2, "low": 99.8, "close": 100.0,
             "volume": 100.0, "taker_buy_volume": 52.0,
             "quote_volume": 10_000.0,
-        } for i in range(40)]
+        } for i in range(97)]
         candles[-1]["volume"] = 1000.0
         candles[-1]["taker_buy_volume"] = 900.0
         candles[-1]["quote_volume"] = 100_000.0
