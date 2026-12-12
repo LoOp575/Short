@@ -16,6 +16,7 @@ from ari_gateflow import detect_gateflow
 from market_scanner import MarketDataError, scan_market
 from ari_lifecycle import build_event_lifecycle
 from ari_classifier import classify_behavior
+from ari_monitor import monitor_post_sideways
 from ari_engine import (
     analyze_ari,
     analyze_rebound_sideways,
@@ -146,6 +147,7 @@ def scan(payload: dict[str, Any]) -> dict[str, Any]:
             vr_threshold=float(payload.get("vr_threshold", 0.86)),
             compression_threshold=float(payload.get("compression_threshold", 0.80)),
         )
+        post_sideways = monitor_post_sideways(candles, stage)
         if stage.get("state") != "SIDEWAYS_CONFIRMED":
             return {
                 "state": stage.get("state", "UNRESOLVED"),
@@ -156,13 +158,14 @@ def scan(payload: dict[str, Any]) -> dict[str, Any]:
                 ),
                 "anomaly": None,
                 "behavior": classify_behavior(stage),
+                "post_sideways": post_sideways,
                 "anomaly_skipped": True,
                 "reason": "Anomaly scan only runs after rebound and sideways confirmation.",
             }
         event = stage.get("event") or {}
         event_ts = event.get("timestamp_ms")
         if not event_ts:
-            return {"state": "EVENT_TIMESTAMP_MISSING", "rebound_sideways": stage, "anomaly": None, "behavior": classify_behavior(stage), "anomaly_skipped": True, "gateflow": {"status": "EVENT_TIMESTAMP_MISSING", "detected": False}}
+            return {"state": "EVENT_TIMESTAMP_MISSING", "rebound_sideways": stage, "anomaly": None, "behavior": classify_behavior(stage), "post_sideways": post_sideways, "anomaly_skipped": True, "gateflow": {"status": "EVENT_TIMESTAMP_MISSING", "detected": False}}
 
         post_event_5m = candles_after_event(candles, int(event_ts), 300_000)
         if len(post_event_5m) >= 30:
