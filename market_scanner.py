@@ -1,6 +1,7 @@
-"""Automatic Binance Spot market scanner for ARI-SAI.
+"""Automatic Binance USD-M perpetual futures scanner for ARI-SAI.
 
-Fetches public market data server-side. No API key, account access, or trading.
+Discovers every eligible USDT perpetual contract, then analyzes all pairs
+whose live 24h ticker shows at least a 3% rebound from its 24h low.
 Only closed native 5m/15m candles are passed into the research engines.
 """
 from __future__ import annotations
@@ -21,7 +22,7 @@ from ari_classifier import classify_behavior
 from ari_monitor import monitor_post_sideways
 from ari_memory import persist_scan_event
 
-BASE_URL = "https://api.binance.com"
+BASE_URL = "https://fapi.binance.com"
 STABLE_BASES = {
     "USDC", "BUSD", "FDUSD", "TUSD", "USDP", "DAI", "USDE",
     "USDS", "UST", "USTC", "EUR", "TRY", "BRL", "GBP", "AUD",
@@ -47,30 +48,63 @@ def _get_json(path: str, params: dict[str, Any] | None = None) -> Any:
         raise MarketDataError(f"Binance market-data request failed: {exc}") from exc
 
 
-def market_universe(limit: int = 20) -> list[dict[str, Any]]:
-    """Return the most liquid eligible USDT spot pairs from Binance 24h ticker."""
-    tickers = _get_json("/api/v3/ticker/24hr")
+def _get_futures_json(path: str, params: dict[str, Any] | None = None) -> Any:
+    query = "?" + urlencode(params) if params else ""
+    request = Request(
+        BASE_URL + path + query,
+        headers={"Accept": "application/json", "User-Agent": USER_AGENT},
+    )
+    try:
+        with urlopen(request, timeout=10) as response:
+            return json.loads(response.read().decode("utf-8"))
+    except (HTTPError, URLError, TimeoutError, json.JSONDecodeError) as exc:
+        raise MarketDataError(f"Binance USD-M Futures request failed: {exc}") from exc
+
+
+def market_universe() -> list[dict[str, Any]]:
+    """Return every trading USDT-margined perpetual with >=3% 24h-low rebound.
+
+    There is deliberately no volume, ranking, or candidate-count cutoff.
+    Exchange metadata defines the eligible contract universe; the 24h ticker
+    is only a cheap discovery prefilter. The exact rebound is rechecked from
+    closed 5m candles by the research engine.
+    """
+    exchange = _get_futures_json("/fapi/v1/exchangeInfo")
+    tickers = _get_futures_json("/fapi/v1/ticker/24hr")
+    if not isinstance(exchange, dict) or not isinstance(exchange.get("symbols"), list):
+        raise MarketDataError("Unexpected Binance Futures exchangeInfo response")
     if not isinstance(tickers, list):
-        raise MarketDataError("Unexpected Binance ticker response")
-    eligible: list[dict[str, Any]] = []
+        raise MarketDataError("Unexpected Binance Futures 24h ticker response")
+
+    eligible_contracts = {
+        str(item.get("symbol", ""))
+        for item in exchange["symbols"]
+        if item.get("status") == "TRADING"
+        and item.get("contractType") == "PERPETUAL"
+        and item.get("quoteAsset") == "USDT"
+        and str(item.get("symbol", "")).endswith("USDT")
+        and str(item.get("symbol", ""))[:-4] not in STABLE_BASES
+        and not str(item.get("symbol", ""))[:-4].endswith(LEVERAGED_SUFFIXES)
+    }
+
+    candidates: list[dict[str, Any]] = []
     for item in tickers:
         symbol = str(item.get("symbol", ""))
-        if not symbol.endswith("USDT"):
-            continue
-        base = symbol[:-4]
-        if base in STABLE_BASES or base.endswith(LEVERAGED_SUFFIXES):
+        if symbol not in eligible_contracts:
             continue
         try:
             quote_volume = float(item.get("quoteVolume", 0))
             last_price = float(item.get("lastPrice", 0))
-            low_price = float(item.get("lowPrice", last_price))
+            low_price = float(item.get("lowPrice", 0))
             change_pct = float(item.get("priceChangePercent", 0))
         except (TypeError, ValueError):
             continue
-        if quote_volume <= 0 or last_price <= 0 or low_price <= 0:
+        if last_price <= 0 or low_price <= 0:
             continue
         ticker_rebound = (last_price / low_price - 1.0) * 100.0
-        eligible.append({
+        if ticker_rebound < 3.0:
+            continue
+        candidates.append({
             "symbol": symbol,
             "last_price": last_price,
             "low_price_24h_ticker": low_price,
@@ -78,17 +112,15 @@ def market_universe(limit: int = 20) -> list[dict[str, Any]]:
             "change_24h_pct": change_pct,
             "quote_volume_24h": quote_volume,
         })
-    # Discover across the eligible USDT universe, not only the largest coins.
-    # Prioritize pairs at/above the 3% rebound trigger, then pairs approaching it.
-    # Exact qualification is recalculated from native 5m candles by the engine.
-    eligible.sort(
+
+    # Sort only for presentation. Sorting never removes a qualifying contract.
+    candidates.sort(
         key=lambda row: (
-            abs(row["ticker_rebound_from_24h_low_pct"] - 3.0),
+            -row["ticker_rebound_from_24h_low_pct"],
             -row["quote_volume_24h"],
         )
     )
-    return eligible[:max(1, min(int(limit), 100))]
-
+    return candidates
 
 def parse_binance_klines(raw: Any, interval_ms: int, *, now_ms: int | None = None) -> list[dict[str, Any]]:
     """Convert Binance kline arrays and discard the still-open candle."""
@@ -124,7 +156,7 @@ def parse_binance_klines(raw: Any, interval_ms: int, *, now_ms: int | None = Non
 
 
 def _fetch_candles(symbol: str, interval: str, limit: int, interval_ms: int) -> list[dict[str, Any]]:
-    raw = _get_json("/api/v3/klines", {
+    raw = _get_futures_json("/fapi/v1/klines", {
         "symbol": symbol, "interval": interval, "limit": limit,
     })
     return parse_binance_klines(raw, interval_ms)
@@ -219,10 +251,10 @@ def _scan_one(ticker: dict[str, Any]) -> dict[str, Any]:
         }
 
 
-def scan_market(limit: int = 20) -> dict[str, Any]:
-    """Scan a liquid USDT spot universe and return ranked ARI-SAI research results."""
+def scan_market() -> dict[str, Any]:
+    """Scan all qualifying Binance USD-M USDT perpetual futures pairs."""
     started = time.time()
-    universe = market_universe(limit)
+    universe = market_universe()
     results: list[dict[str, Any]] = []
     with ThreadPoolExecutor(max_workers=10) as pool:
         futures = [pool.submit(_scan_one, ticker) for ticker in universe]
@@ -239,13 +271,15 @@ def scan_market(limit: int = 20) -> dict[str, Any]:
     results.sort(key=rank, reverse=True)
     return {
         "ok": True,
-        "exchange": "BINANCE_SPOT",
+        "exchange": "BINANCE_USDM_FUTURES",
+        "market_type": "USDT_PERPETUAL",
         "quote_asset": "USDT",
-        "strategy": "rebound_3pct -> sideways_5m -> anomaly_classifier -> GateFlow_15m -> post_sideways_monitor",
+        "strategy": "all_USDT_perpetuals -> 24h_low_rebound_3pct -> sideways_5m -> anomaly_classifier -> GateFlow_15m -> post_sideways_monitor",
         "scanned_at_ms": int(time.time() * 1000),
         "duration_ms": int((time.time() - started) * 1000),
         "summary": {
-            "universe": len(universe),
+            "universe": "ALL_TRADING_USDT_PERPETUALS",
+            "rebound_prefilter_candidates": len(universe),
             "analyzed": len(results),
             "rebound_candidates": sum(
                 1 for row in results
@@ -264,5 +298,5 @@ def scan_market(limit: int = 20) -> dict[str, Any]:
             "errors": sum(1 for row in results if row.get("state") == "SCAN_ERROR"),
         },
         "results": results,
-        "data_note": "Public Binance Spot data; closed native candles only. No orders are placed.",
+        "data_note": "Public Binance USD-M Futures market data; all trading USDT perpetual contracts are checked for the 24h-low +3% rebound discovery condition. Closed native candles only. No orders are placed.",
     }
