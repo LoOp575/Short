@@ -87,6 +87,17 @@ Optional:
 
 The scanner sends 90 closed daily candles to Stage 3 and the chart. Stage 3 requires at least 31 closed daily candles. Only Stage 2 PASS candidates are eligible.
 
+## Lambda calibration sample collection
+
+The migration `supabase/migrations/20261212_ari_stage3_daily_inputs.sql` creates a private table for one sample per symbol and UTC date. When Supabase server-side credentials and a valid liquidation-map adapter are configured, the scanner:
+1. Stores SpotFlow, OIFlow, liquidation notionals, M, L, snapshot price, and the baseline seven-day log-return estimate.
+2. Completes the realized seven-day forward log return only after the matching daily target candle has closed.
+3. Keeps samples chronological and avoids duplicate symbol/date rows.
+
+Apply the migration before expecting calibration samples to persist. The read-only endpoint `GET /api/stage3/calibration` reports sample count and, after at least 200 matured samples spanning at least 30 distinct dates, a chronological 70/30 lambda candidate. It reports the holdout MSE comparison and never promotes the candidate automatically. Review the result, then set `ARI_STAGE3_LAMBDA_FLOW` explicitly.
+
+The scanner does not deploy the migration or change Supabase schema automatically.
+
 ## Safety / research constraints
 
 - Only closed daily candles are accepted when close timestamps are provided.
