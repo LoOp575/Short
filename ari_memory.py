@@ -39,6 +39,7 @@ def _request(
     *,
     params: dict[str, Any] | None = None,
     payload: Any = None,
+    prefer: str | None = None,
     timeout: float = 2.5,
 ) -> Any:
     base_url = os.getenv("SUPABASE_URL", "").rstrip("/")
@@ -57,7 +58,9 @@ def _request(
     # must be sent as apikey only.
     if api_key.startswith("eyJ"):
         headers["Authorization"] = f"Bearer {api_key}"
-    if method in ("POST", "PATCH"):
+    if prefer:
+        headers["Prefer"] = prefer
+    elif method in ("POST", "PATCH"):
         headers["Prefer"] = "return=representation"
     request = Request(
         f"{base_url}/rest/v1/{table}{query}",
@@ -171,6 +174,7 @@ def _record_event(
         "POST",
         "ari_events",
         params={"on_conflict": "event_key"},
+        prefer="resolution=merge-duplicates,return=representation",
         payload={
             "event_key": event_key,
             "symbol": symbol.upper(),
@@ -204,6 +208,7 @@ def _record_event(
         "POST",
         "ari_event_snapshots",
         params={"on_conflict": "event_id,snapshot_key"},
+        prefer="resolution=ignore-duplicates,return=minimal",
         payload={
             "event_id": event_id,
             "snapshot_key": snapshot_key,
@@ -228,6 +233,7 @@ def _record_event(
         "POST",
         "ari_event_outcomes",
         params={"on_conflict": "event_id,horizon_minutes"},
+        prefer="resolution=ignore-duplicates,return=minimal",
         payload=outcomes,
     )
 
