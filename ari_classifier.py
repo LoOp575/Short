@@ -207,8 +207,8 @@ def classify_behavior(
     # This stage only classifies the consolidation/anomaly snapshot. It does
     # not monitor post-sideways range breaks, so breakout/reversal remain open.
     base["post_sideways_monitoring"] = {
-        "implemented": False,
-        "reserved_states": ["BREAKOUT_CONFIRMED", "REVERSAL_CONFIRMED"],
-        "reason": "Needs a subsequent-candle monitor and explicit range-break/reclaim rules.",
+        "implemented": True,
+        "reserved_states": ["BREAKOUT_CONFIRMED", "BEARISH_BREAKDOWN_CONFIRMED", "FAILED_UPSIDE_BREAKOUT", "FAILED_DOWNSIDE_BREAKOUT", "REVERSAL_CONFIRMED"],
+        "reason": "Implemented separately in ari_monitor.py; see the top-level post_sideways result.",
     }
     return base

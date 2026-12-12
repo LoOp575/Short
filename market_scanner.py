@@ -18,6 +18,7 @@ from ari_engine import analyze_rebound_sideways, candles_after_event
 from ari_gateflow import detect_gateflow
 from ari_lifecycle import build_event_lifecycle
 from ari_classifier import classify_behavior
+from ari_monitor import monitor_post_sideways
 
 BASE_URL = "https://api.binance.com"
 STABLE_BASES = {
@@ -153,6 +154,7 @@ def _scan_one(ticker: dict[str, Any]) -> dict[str, Any]:
             "rebound_sideways": stage,
             "anomaly": None,
             "behavior": classify_behavior(stage),
+            "post_sideways": monitor_post_sideways(candles_5m, stage),
             "gateflow": {"status": "SKIPPED", "detected": False, "reason": "Waiting for sideways confirmation."},
             "candles_5m": len(candles_5m),
             "candles_15m": 0,
@@ -226,7 +228,7 @@ def scan_market(limit: int = 20) -> dict[str, Any]:
         "ok": True,
         "exchange": "BINANCE_SPOT",
         "quote_asset": "USDT",
-        "strategy": "rebound_3pct -> sideways_5m -> CYT_WhaleGlass_anomaly -> GateFlow_15m",
+        "strategy": "rebound_3pct -> sideways_5m -> anomaly_classifier -> GateFlow_15m -> post_sideways_monitor",
         "scanned_at_ms": int(time.time() * 1000),
         "duration_ms": int((time.time() - started) * 1000),
         "summary": {
@@ -241,6 +243,11 @@ def scan_market(limit: int = 20) -> dict[str, Any]:
             "possible_accumulation": sum(1 for row in results if (row.get("behavior") or {}).get("state") == "POSSIBLE_ACCUMULATION"),
             "possible_distribution": sum(1 for row in results if (row.get("behavior") or {}).get("state") == "POSSIBLE_DISTRIBUTION"),
             "gateflow_detected": sum(1 for row in results if (row.get("gateflow") or {}).get("detected")),
+            "post_sideways_monitored": sum(1 for row in results if (row.get("post_sideways") or {}).get("anchor")),
+            "breakouts_confirmed": sum(1 for row in results if (row.get("post_sideways") or {}).get("state") == "BREAKOUT_CONFIRMED"),
+            "breakdowns_confirmed": sum(1 for row in results if (row.get("post_sideways") or {}).get("state") == "BEARISH_BREAKDOWN_CONFIRMED"),
+            "failed_breakouts": sum(1 for row in results if (row.get("post_sideways") or {}).get("state") in ("FAILED_UPSIDE_BREAKOUT", "FAILED_DOWNSIDE_BREAKOUT")),
+            "reversals_confirmed": sum(1 for row in results if (row.get("post_sideways") or {}).get("state") == "REVERSAL_CONFIRMED"),
             "errors": sum(1 for row in results if row.get("state") == "SCAN_ERROR"),
         },
         "results": results,

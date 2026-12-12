@@ -9,9 +9,10 @@ ARI-SAI v2 is an event-driven crypto market research engine. Its primary job is 
 2. Create one event at the first qualifying timestamp.
 3. Detect whether the post-rebound price forms a genuine sideways range using Efficiency Ratio (ER), Variance Ratio (VR), range/ATR compression and market structure.
 4. Scan the sideways range for abnormal volume, taker pressure, multi-scale CVD, absorption hypotheses, VWAP behavior and sell-spike/reclaim patterns.
-5. Interpret evidence as one of:
-   `HEALTHY_SIDEWAYS`, `ACCUMULATION`, `DISTRIBUTION`, `ABNORMAL_VOLUME`, `SELL_ABSORPTION`, `BUY_ABSORPTION`, `BREAKOUT_CONFIRMED`, `REVERSAL_CONFIRMED`, or `UNRESOLVED`.
-6. Track subsequent outcomes and evaluate chronologically with fees, spread and slippage.
+5. Freeze the first confirmed post-rebound sideways range and monitor only later closed candles for range breaks, failed breaks and structural reversals.
+6. Interpret evidence as one of:
+   `HEALTHY_SIDEWAYS`, `POSSIBLE_ACCUMULATION`, `POSSIBLE_DISTRIBUTION`, `ABNORMAL_VOLUME_OR_FLOW`, `MIXED_UNCERTAIN`, or `UNRESOLVED`; post-sideways states are emitted by the separate monitor.
+7. Track subsequent outcomes and evaluate chronologically with fees, spread and slippage.
 
 A +3% rebound is a **candidate event**, not an entry signal. Absorption is a hypothesis, not proof of hidden orders. No live order execution is part of this research stage.
 
@@ -44,11 +45,12 @@ Original formula semantics and timeframe assumptions must be retained in the imp
 
 | Method | Endpoint | Purpose |
 |---|---|---|
-| GET | `/api/health` | Service and engine health |\n| GET | `/api/market/scan?limit=20` | Automatic Binance Spot USDT market scanner (1-30 rebound-proximity candidates) |
+| GET | `/api/health` | Service and engine health |
+| GET | `/api/market/scan?limit=20` | Automatic Binance Spot USDT market scanner with post-sideways monitoring (1-30 candidates) |
 | POST | `/api/rebound` | Rolling 24h low rebound gate |
 | POST | `/api/sideways` | Rebound gate followed by 5m sideways confirmation |
 | POST | `/api/anomaly` | 5m CVD, taker-flow anomaly, absorption hypothesis, VWAP and RVOL (feature endpoint) |
-| POST | `/api/scan` | Ordered pipeline: rebound -> sideways -> anomaly -> explainable behavior classification |
+| POST | `/api/scan` | Rebound -> sideways -> anomaly -> behavior plus post-sideways monitor |
 | POST | `/api/analyze` | Legacy supporting classifier |
 
 POST endpoints accept JSON with a `candles` array. The rebound and sideways endpoints require timestamped 5m candles in Unix milliseconds, strictly chronological, with full 24h coverage and no missing 5m interval. `/api/sideways` returns `WAITING_FOR_REBOUND`, `REBOUND_ACTIVE`, or `SIDEWAYS_CONFIRMED`.
@@ -150,7 +152,23 @@ Rules:
 - The prior 96-bar taker-flow baseline must be ready before classification; otherwise the result remains unresolved.
 - Bullish and bearish evidence, context, reason codes, data-quality flags and classifier version are returned separately.
 - `probability` is always null and `is_trade_signal` is always false.
-- `BREAKOUT_CONFIRMED` and `REVERSAL_CONFIRMED` are deliberately deferred: the current pipeline does not yet monitor candles after sideways confirmation for range-break/reclaim outcomes.
+- `BREAKOUT_CONFIRMED`, `BEARISH_BREAKDOWN_CONFIRMED`, failed range excursions and `REVERSAL_CONFIRMED` are emitted separately by the Stage 3 post-sideways monitor. The behavior classifier remains focused on consolidation/anomaly evidence.
 - All behavior rules and inherited thresholds are provisional until event-conditioned historical backtest, walk-forward and holdout validation.
 
 The dashboard adds a Behavior interpretation column and expands Coin Review with the classifier's interpretation and supporting evidence. This is a research explanation, not a buy/sell recommendation.
+
+
+## Post-sideways monitoring (Stage 3)
+
+The monitor is a stateless projection over the available closed native 5m history. It does not require the current price to remain at least 3% above the rolling 24h low: once a closed rebound-cross event is found in the available history, its event timestamp remains available for monitoring after a retracement.
+
+- The monitor selects the first post-rebound 12-candle sideways window that passes the existing ER(12), 5m VR(q=4), and pre-event range-compression checks. It freezes that window's high/low as the event's reference range.
+- Only candles closing after the frozen range end are evaluated. The range is not moved forward during the event.
+- A structural upside breakout or downside breakdown requires two consecutive closed 5m closes outside the frozen range, plus directional taker-buy share and robust volume expansion on both bars.
+- Provisional activity gates: taker-buy share >= 0.55 for upside, <= 0.45 for downside; prior-only volume robust z-score >= 1.5 on both bars, with at least 30 prior bars for the volume baseline. When MAD is zero, the monitor uses a 5%-of-median scale floor so a few earlier spikes do not dominate a flat baseline.
+- A one-sided range excursion that closes back inside within the next three closed bars is labelled a failed breakout/breakdown.
+- A confirmed break in the opposite direction after an earlier confirmed break is labelled `REVERSAL_CONFIRMED`.
+- If price is outside the range but activity confirmation is incomplete, the state remains `BREAKOUT_PENDING_ACTIVITY`. Missing or insufficient history remains a waiting state, not a neutral conclusion.
+- The monitor returns the anchor range, timestamps, range position, reason codes and activity diagnostics. It never outputs probabilities or trading instructions.
+
+The monitor's first-anchor selection and all activity thresholds are provisional. They require event-conditioned historical backtests, walk-forward and holdout evaluation. The current implementation is stateless: a new scan reconstructs the anchor from the retained 48h candles; it does not preserve events beyond the available candle window. Persistent event memory and outcome tracking remain separate stages.

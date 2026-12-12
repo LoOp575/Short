@@ -282,14 +282,6 @@ def analyze_rebound_sideways(candles: Iterable[dict[str, Any]], *,
         as_of_ms=as_of_ms,
         min_rebound_pct=min_rebound_pct,
     )
-    if not rebound["passed"]:
-        return {
-            "state": "WAITING_FOR_REBOUND",
-            "rebound": rebound,
-            "sideways": None,
-            "reason": "24h-low rebound threshold has not been reached",
-        }
-
     # Anchor sideways analysis to the latest CLOSED rebound event.
     # The latest 12 candles must occur after the rebound trigger, never before it.
     timed_rows = []
@@ -333,11 +325,14 @@ def analyze_rebound_sideways(candles: Iterable[dict[str, Any]], *,
 
     if not event_indices:
         return {
-            "state": "REBOUND_ACTIVE",
+            "state": "REBOUND_ACTIVE" if rebound["passed"] else "WAITING_FOR_REBOUND",
             "rebound": rebound,
             "sideways": None,
             "event": {"status": "WAITING_FOR_CLOSED_REBOUND_CROSS"},
-            "reason": "The live price meets the rebound threshold, but no closed 5m candle has confirmed the rebound event yet.",
+            "reason": (
+                "The live price meets the rebound threshold, but no closed 5m candle has confirmed the rebound event yet."
+                if rebound["passed"] else "No closed rebound-cross event was found in the available history."
+            ),
         }
 
     event_index = event_indices[-1]

@@ -16,6 +16,7 @@ from ari_gateflow import detect_gateflow
 from market_scanner import MarketDataError, scan_market
 from ari_lifecycle import build_event_lifecycle
 from ari_classifier import classify_behavior
+from ari_monitor import monitor_post_sideways
 from ari_engine import (
     analyze_ari,
     analyze_rebound_sideways,
@@ -130,7 +131,7 @@ def gateflow(payload: dict[str, Any]) -> dict[str, Any]:
 
 @app.post("/api/scan")
 def scan(payload: dict[str, Any]) -> dict[str, Any]:
-    """Run the strategy in order: rebound -> sideways -> anomaly."""
+    """Run rebound, sideways, anomaly, behavior and post-sideways monitoring."""
     candles = payload.get("candles")
     if not isinstance(candles, list) or not candles:
         raise HTTPException(status_code=422, detail="'candles' must be a non-empty array")
@@ -146,6 +147,7 @@ def scan(payload: dict[str, Any]) -> dict[str, Any]:
             vr_threshold=float(payload.get("vr_threshold", 0.86)),
             compression_threshold=float(payload.get("compression_threshold", 0.80)),
         )
+        post_sideways = monitor_post_sideways(candles, stage)
         if stage.get("state") != "SIDEWAYS_CONFIRMED":
             return {
                 "state": stage.get("state", "UNRESOLVED"),
@@ -156,13 +158,14 @@ def scan(payload: dict[str, Any]) -> dict[str, Any]:
                 ),
                 "anomaly": None,
                 "behavior": classify_behavior(stage),
+                "post_sideways": post_sideways,
                 "anomaly_skipped": True,
                 "reason": "Anomaly scan only runs after rebound and sideways confirmation.",
             }
         event = stage.get("event") or {}
         event_ts = event.get("timestamp_ms")
         if not event_ts:
-            return {"state": "EVENT_TIMESTAMP_MISSING", "rebound_sideways": stage, "anomaly": None, "behavior": classify_behavior(stage), "anomaly_skipped": True, "gateflow": {"status": "EVENT_TIMESTAMP_MISSING", "detected": False}}
+            return {"state": "EVENT_TIMESTAMP_MISSING", "rebound_sideways": stage, "anomaly": None, "behavior": classify_behavior(stage), "post_sideways": post_sideways, "anomaly_skipped": True, "gateflow": {"status": "EVENT_TIMESTAMP_MISSING", "detected": False}}
 
         post_event_5m = candles_after_event(candles, int(event_ts), 300_000)
         if len(post_event_5m) >= 30:
@@ -194,6 +197,7 @@ def scan(payload: dict[str, Any]) -> dict[str, Any]:
             else:
                 result["gateflow"] = {"status": "WAITING_FOR_POST_REBOUND_HISTORY", "detected": False, "timeframe": "15m", "available_closed_candles": len(post_event_15m), "required_closed_candles": 101, "analysis_window": "fully_post_rebound_native_15m", "event_timestamp_ms": int(event_ts)}
         result["behavior"] = classify_behavior(stage, result.get("anomaly"), result.get("gateflow"))
+        result["post_sideways"] = post_sideways
         result["event_lifecycle"] = build_event_lifecycle(
             str(payload.get("symbol", "UNKNOWN")), stage,
             anomaly=result.get("anomaly"), gateflow=result.get("gateflow"),
