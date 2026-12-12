@@ -165,7 +165,7 @@ The monitor is a stateless projection over the available closed native 5m histor
 - The monitor selects the first post-rebound 12-candle sideways window that passes the existing ER(12), 5m VR(q=4), and pre-event range-compression checks. It freezes that window's high/low as the event's reference range.
 - Only candles closing after the frozen range end are evaluated. The range is not moved forward during the event.
 - A structural upside breakout or downside breakdown requires two consecutive closed 5m closes outside the frozen range, plus directional taker-buy share and robust volume expansion on both bars.
-- Provisional activity gates: taker-buy share >= 0.55 for upside, <= 0.45 for downside; prior-only volume robust z-score >= 1.5 on both bars, with at least 30 prior bars for the volume baseline.
+- Provisional activity gates: taker-buy share >= 0.55 for upside, <= 0.45 for downside; prior-only volume robust z-score >= 1.5 on both bars, with at least 30 prior bars for the volume baseline. When MAD is zero, the monitor uses a 5%-of-median scale floor so a few earlier spikes do not dominate a flat baseline.
 - A one-sided range excursion that closes back inside within the next three closed bars is labelled a failed breakout/breakdown.
 - A confirmed break in the opposite direction after an earlier confirmed break is labelled `REVERSAL_CONFIRMED`.
 - If price is outside the range but activity confirmation is incomplete, the state remains `BREAKOUT_PENDING_ACTIVITY`. Missing or insufficient history remains a waiting state, not a neutral conclusion.
