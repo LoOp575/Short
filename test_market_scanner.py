@@ -1,7 +1,7 @@
 import unittest
 from unittest.mock import patch
 
-from market_scanner import market_universe, parse_binance_klines
+from market_scanner import market_universe, parse_binance_klines, _scan_one
 from index import app
 from fastapi.testclient import TestClient
 
@@ -46,6 +46,36 @@ class MarketScannerTests(unittest.TestCase):
         result = market_universe(2)
         self.assertEqual([row["symbol"] for row in result], ["ALTUSDT", "ETHUSDT"])
         self.assertAlmostEqual(result[0]["ticker_rebound_from_24h_low_pct"], 3.1)
+
+    @patch("market_scanner.monitor_post_sideways")
+    @patch("market_scanner.analyze_rebound_sideways")
+    @patch("market_scanner._fetch_candles")
+    def test_scanner_attaches_post_sideways_monitor_before_sideways_confirmation(
+        self, fetch_candles, analyze_stage, monitor
+    ):
+        now = 1_800_000_000_000
+        fetch_candles.return_value = [{
+            "timestamp": now + i * 300_000,
+            "close_time": now + i * 300_000 + 299_999,
+            "open": 100.0, "high": 101.0, "low": 99.0, "close": 100.0,
+            "volume": 100.0, "taker_buy_volume": 52.0,
+        } for i in range(576)]
+        analyze_stage.return_value = {
+            "state": "REBOUND_ACTIVE",
+            "event": {"timestamp_ms": now + 287 * 300_000 + 299_999},
+            "rebound": {"passed": False, "rebound_from_24h_low_pct": 2.0},
+        }
+        monitor.return_value = {
+            "state": "SIDEWAYS_MONITORING",
+            "anchor": {"range_high": 101.0, "range_low": 99.0},
+        }
+        result = _scan_one({
+            "symbol": "TESTUSDT", "last_price": 100.0,
+            "quote_volume_24h": 1_000_000.0, "change_24h_pct": 0.0,
+        })
+        self.assertEqual(result["state"], "REBOUND_ACTIVE")
+        self.assertEqual(result["post_sideways"]["state"], "SIDEWAYS_MONITORING")
+        monitor.assert_called_once()
 
     def test_market_scan_endpoint_rejects_invalid_limit(self):
         client = TestClient(app)
