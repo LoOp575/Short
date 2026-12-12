@@ -123,7 +123,7 @@ function selectRow(row){
   reviewList(root,["Sell spike: "+fmt(gate.sell_multiple,2)+"x median historis; MFI(14): "+fmt(gate.mfi14,1),"Gross buy / sell: "+fmt(gate.buy_sell_ratio,3)+"; kenaikan dari spike: "+pct(gate.rise_from_spike_pct),"Harga referensi reclaim: "+fmt(gate.price,8)]);
  }else reviewLine(root,"GateFlow: "+(gate.status||"belum dijalankan")+". "+(gate.reason||"Belum ada pola sell-spike lalu reclaim yang terkonfirmasi pada data native 15m."));
  const monitor=row.post_sideways||{};
- const hm=document.createElement("h3");hm.textContent="5. Post-sideways monitoring";root.append(hm);
+ const hm=document.createElement("h3");hm.textContent="4. Post-sideways monitoring";root.append(hm);
  reviewLine(root,"Status: "+(monitor.state||"WAITING_FOR_EVENT")+". "+(monitor.reason_codes||[]).join(", "));
  if(monitor.anchor){reviewLine(root,"Rentang sideways terkunci dari "+new Date(monitor.anchor.start_ms).toLocaleString()+" sampai "+new Date(monitor.anchor.end_ms).toLocaleString()+". Batas atas: "+fmt(monitor.anchor.range_high,8)+" · batas bawah: "+fmt(monitor.anchor.range_low,8)+".");
  reviewLine(root,"Posisi candle terakhir: "+(monitor.range_position||"belum tersedia")+" · candle setelah anchor: "+(monitor.bars_after_anchor??0)+".");}
@@ -131,7 +131,7 @@ function selectRow(row){
  if(monitor.breakout)reviewLine(root,"Break terkonfirmasi: "+monitor.breakout.direction+" pada "+new Date(monitor.breakout.timestamp_ms).toLocaleString()+".");
  if(monitor.failed_attempt)reviewLine(root,"Percobaan break gagal: "+monitor.failed_attempt.direction+"; harga kembali ke dalam rentang.");
  const behavior=row.behavior||{};
- const hb=document.createElement("h3");hb.textContent="4. Behavior classifier";root.append(hb);
+ const hb=document.createElement("h3");hb.textContent="5. Behavior classifier";root.append(hb);
  reviewLine(root,"Hasil: "+(behavior.state||"UNRESOLVED")+". "+(behavior.interpretation||"Belum ada interpretasi classifier."));
  if(behavior.reason_codes?.length)reviewList(root,behavior.reason_codes.map(x=>"Reason: "+x));
  const ev=[...(behavior.bullish_evidence||[]),...(behavior.bearish_evidence||[])];
