@@ -192,8 +192,9 @@ def analyze_gt_probability(
         log(closes[index] / closes[index - 1])
         for index in range(1, len(closes))
     ]
-    mu = mean(returns)
     sigma = stdev(returns) if len(returns) > 1 else 0.0
+    # Convert the sample mean log-return into the GBM arithmetic drift mu.
+    mu = mean(returns) + 0.5 * sigma * sigma
     magnet = liquidation_magnet(short_liq_above, long_liq_below)
     pressure = liquidity_pressure(spot_flow, oi_flow, magnet)
     mu_adjusted = mu + lambda_value * pressure
