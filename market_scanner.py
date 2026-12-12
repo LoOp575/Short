@@ -21,6 +21,7 @@ from ari_lifecycle import build_event_lifecycle
 from ari_classifier import classify_behavior
 from ari_monitor import monitor_post_sideways
 from ari_memory import persist_scan_event
+from ari_stage2_engine import analyze_stage2, Stage2DataError
 
 BASE_URL = "https://fapi.binance.com"
 STABLE_BASES = {
@@ -143,6 +144,7 @@ def parse_binance_klines(raw: Any, interval_ms: int, *, now_ms: int | None = Non
                 "close": float(item[4]),
                 "volume": float(item[5]),
                 "quote_volume": float(item[7]),
+                "trades": int(item[8]),
                 "taker_buy_volume": float(item[9]),
                 "taker_buy_quote_volume": float(item[10]),
             }
@@ -191,7 +193,33 @@ def _scan_one(ticker: dict[str, Any]) -> dict[str, Any]:
             "gateflow": {"status": "SKIPPED", "detected": False, "reason": "Waiting for sideways confirmation."},
             "candles_5m": len(candles_5m),
             "candles_15m": 0,
+            "stage2": {
+                "stage": 2,
+                "decision": "NOT_ELIGIBLE_STAGE1",
+                "forward_to_stage3": False,
+                "reason": "Tahap 2 hanya berjalan setelah Tahap 1 mengonfirmasi rebound dan sideways.",
+            },
         }
+        if stage.get("state") == "SIDEWAYS_CONFIRMED":
+            try:
+                candles_1d = _fetch_candles(symbol, "1d", 100, 86_400_000)
+                result["candles_1d"] = len(candles_1d)
+                result["stage2"] = analyze_stage2(
+                    candles_1d,
+                    symbol=symbol,
+                    now_ms=int(time.time() * 1000),
+                )
+            except (MarketDataError, Stage2DataError, TypeError, ValueError, KeyError) as exc:
+                result["stage2"] = {
+                    "ok": False,
+                    "stage": 2,
+                    "model": "ARI-Stage2-CYT-ScreeningV2",
+                    "decision": "WATCH",
+                    "forward_to_stage3": False,
+                    "status": "DAILY_HISTORY_UNAVAILABLE",
+                    "reason": str(exc),
+                    "required_closed_daily_candles": 90,
+                }
         if stage.get("state") != "SIDEWAYS_CONFIRMED":
             result["event_lifecycle"] = build_event_lifecycle(
                 symbol, stage, observed_at_ms=int(time.time() * 1000)
@@ -274,7 +302,7 @@ def scan_market() -> dict[str, Any]:
         "exchange": "BINANCE_USDM_FUTURES",
         "market_type": "USDT_PERPETUAL",
         "quote_asset": "USDT",
-        "strategy": "all_USDT_perpetuals -> 24h_low_rebound_3pct -> sideways_5m -> anomaly_classifier -> GateFlow_15m -> post_sideways_monitor",
+        "strategy": "all_USDT_perpetuals -> 24h_low_rebound_3pct -> sideways_5m -> Stage2_CYT_daily_90candle -> anomaly_classifier -> GateFlow_15m -> post_sideways_monitor",
         "scanned_at_ms": int(time.time() * 1000),
         "duration_ms": int((time.time() - started) * 1000),
         "summary": {
@@ -286,6 +314,10 @@ def scan_market() -> dict[str, Any]:
                 if ((row.get("rebound_sideways") or {}).get("rebound") or {}).get("passed")
             ),
             "sideways_confirmed": sum(1 for row in results if row.get("state") == "SIDEWAYS_CONFIRMED"),
+            "stage2_pass": sum(1 for row in results if (row.get("stage2") or {}).get("decision") == "PASS"),
+            "stage2_watch": sum(1 for row in results if (row.get("stage2") or {}).get("decision") == "WATCH"),
+            "stage2_fail": sum(1 for row in results if (row.get("stage2") or {}).get("decision") == "FAIL"),
+            "stage3_ready": sum(1 for row in results if (row.get("stage2") or {}).get("forward_to_stage3") is True),
             "behavior_classified": sum(1 for row in results if (row.get("behavior") or {}).get("state") not in (None, "UNRESOLVED")),
             "possible_accumulation": sum(1 for row in results if (row.get("behavior") or {}).get("state") == "POSSIBLE_ACCUMULATION"),
             "possible_distribution": sum(1 for row in results if (row.get("behavior") or {}).get("state") == "POSSIBLE_DISTRIBUTION"),
@@ -298,5 +330,5 @@ def scan_market() -> dict[str, Any]:
             "errors": sum(1 for row in results if row.get("state") == "SCAN_ERROR"),
         },
         "results": results,
-        "data_note": "Public Binance USD-M Futures market data; all trading USDT perpetual contracts are checked for the 24h-low +3% rebound discovery condition. Closed native candles only. No orders are placed.",
+        "data_note": "Public Binance USD-M Futures market data; all trading USDT perpetual contracts are checked for the 24h-low +3% rebound discovery condition. Stage 2 uses 90 closed 1d candles only after Stage 1 sideways confirmation. No orders are placed.",
     }
