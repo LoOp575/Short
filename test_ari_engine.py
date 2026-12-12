@@ -135,7 +135,7 @@ class AriEngineTests(unittest.TestCase):
     def test_anomaly_detects_whaleglass_taker_flow_outlier(self):
         start = 1_800_000_000_000
         candles = []
-        for i in range(40):
+        for i in range(97):
             candles.append({
                 "timestamp": start + i * 300_000,
                 "open": 100.0, "high": 100.2, "low": 99.8, "close": 100.0,
@@ -150,6 +150,20 @@ class AriEngineTests(unittest.TestCase):
         self.assertEqual(result["taker_flow"]["side"], "BUY")
         self.assertEqual(result["taker_flow"]["thresholds"]["dominance_min"], 0.25)
 
+    def test_whaleglass_flow_outlier_waits_for_full_96_bar_baseline(self):
+        start = 1_800_000_000_000
+        candles = [{
+            "timestamp": start + i * 300_000,
+            "open": 100.0, "high": 100.2, "low": 99.8, "close": 100.0,
+            "volume": 100.0, "taker_buy_volume": 52.0, "quote_volume": 10_000.0,
+        } for i in range(40)]
+        candles[-1]["volume"] = 1000.0
+        candles[-1]["taker_buy_volume"] = 900.0
+        candles[-1]["quote_volume"] = 100_000.0
+        result = analyze_anomalies(candles)
+        self.assertFalse(result["taker_flow"]["baseline_ready"])
+        self.assertEqual(result["taker_flow"]["baseline_samples"], 39)
+        self.assertFalse(result["taker_flow"]["is_outlier"])
     def test_anomaly_flags_possible_sell_absorption(self):
         start = 1_800_000_000_000
         candles = []

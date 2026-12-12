@@ -119,9 +119,11 @@ def analyze_anomalies(candles: Iterable[dict[str, Any]]) -> dict[str, Any]:
         abs(2.0 * r["taker_buy"] - r["volume"]) * r["close"]
         for r in prior[-96:]
     ]
-    baseline_delta_usd = median(prior_delta_usd) if prior_delta_usd else None
+    flow_baseline_ready = len(prior_delta_usd) >= 96
+    baseline_delta_usd = median(prior_delta_usd) if flow_baseline_ready else None
     flow_outlier = (
-        baseline_delta_usd is not None
+        flow_baseline_ready
+        and baseline_delta_usd is not None
         and baseline_delta_usd > EPS
         and dominance >= 0.25
         and delta_usd >= 2.5 * baseline_delta_usd
@@ -212,6 +214,9 @@ def analyze_anomalies(candles: Iterable[dict[str, Any]]) -> dict[str, Any]:
             "dominance": round(dominance, 6),
             "side": "BUY" if delta_base > 0 else "SELL" if delta_base < 0 else "NEUTRAL",
             "baseline_median_delta_usd_prior_96": round(baseline_delta_usd, 4) if baseline_delta_usd is not None else None,
+            "baseline_samples": len(prior_delta_usd),
+            "baseline_required": 96,
+            "baseline_ready": flow_baseline_ready,
             "is_outlier": flow_outlier,
             "thresholds": {"dominance_min": 0.25, "median_multiple": 2.5},
         },
