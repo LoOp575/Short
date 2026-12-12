@@ -29,6 +29,8 @@ button,select,input{font:inherit}button{cursor:pointer}.shell{max-width:1480px;m
   <div class="card"><div class="stat-label">Stage 2 · PASS</div><div class="stat-value" id="stage2Pass">—</div><div class="stat-note">Siap diteruskan ke Tahap 3</div></div>
   <div class="card"><div class="stat-label">Stage 2 · WATCH</div><div class="stat-value" id="stage2Watch">—</div><div class="stat-note">Bukti belum cukup kuat</div></div>
   <div class="card"><div class="stat-label">Stage 2 · FAIL</div><div class="stat-value" id="stage2Fail">—</div><div class="stat-note">Veto atau syarat tidak terpenuhi</div></div>
+  <div class="card"><div class="stat-label">Stage 3 · Forecast ready</div><div class="stat-value" id="stage3Ready">—</div><div class="stat-note">Probabilitas GT tersedia</div></div>
+  <div class="card"><div class="stat-label">Stage 3 · Waiting inputs</div><div class="stat-value" id="stage3Waiting">—</div><div class="stat-note">Menunggu map atau kalibrasi Lambda</div></div>
 </section>
 <div class="error" id="error"></div>
 <section class="toolbar">
@@ -219,7 +221,7 @@ async function runScan(){
   const response=await fetch("/api/market/scan",{cache:"no-store"});
   const data=await response.json();if(!response.ok)throw new Error(data.detail||"Scanner HTTP "+response.status);
   latestRows=data.results||[];const s=data.summary||{};
-  $("scanned").textContent=s.analyzed??0;$("rebound").textContent=s.rebound_candidates??0;$("sideways").textContent=s.sideways_confirmed??0;$("gateflow").textContent=s.gateflow_detected??0;$("duration").textContent=num(data.duration_ms,0)+" ms";$("stage2Pass").textContent=s.stage2_pass??0;$("stage2Watch").textContent=s.stage2_watch??0;$("stage2Fail").textContent=s.stage2_fail??0;
+  $("scanned").textContent=s.analyzed??0;$("rebound").textContent=s.rebound_candidates??0;$("sideways").textContent=s.sideways_confirmed??0;$("gateflow").textContent=s.gateflow_detected??0;$("duration").textContent=num(data.duration_ms,0)+" ms";$("stage2Pass").textContent=s.stage2_pass??0;$("stage2Watch").textContent=s.stage2_watch??0;$("stage2Fail").textContent=s.stage2_fail??0;$("stage3Ready").textContent=s.stage3_ready??0;$("stage3Waiting").textContent=s.stage3_waiting??0;
   $("lastScan").textContent="Updated "+new Date(data.scanned_at_ms).toLocaleTimeString();
   $("sourceStamp").textContent="Binance USD-M Futures · "+new Date(data.scanned_at_ms).toLocaleString()+" · "+(s.errors||0)+" pair errors";
   setApi(true,"SCANNER ONLINE");renderRows();
