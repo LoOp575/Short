@@ -2,9 +2,9 @@
 
 SpotFlow is derived from Binance Spot daily taker-buy quote volume.
 OIFlow is derived from Binance USD-M daily open-interest-value changes.
-Liquidation notionals are deliberately NOT inferred from Binance force orders
-or third-party heatmap intensity. A configured provider must return actual
-same-quote-currency notionals through the documented adapter contract.
+Liquidation notionals default to CoinBoss's model-estimated price-level map.
+They are explicitly marked MODEL_ESTIMATED and never represented as actual
+exchange positions or exchange-reported liquidation orders.
 """
 from __future__ import annotations
 
@@ -256,9 +256,10 @@ def fetch_coinboss_liquidation_notionals(symbol: str, *, now_ms: int | None = No
 
 
 def fetch_liquidation_notionals(symbol: str, *, now_ms: int | None = None) -> dict:
-    """Read a provider-neutral liquidation-map adapter contract.
+    """Read CoinBoss model estimates, or an explicitly configured custom provider.
 
-    Configure ARI_STAGE3_LIQUIDATION_MAP_URL with a URL template containing
+    By default, CoinBoss /api/liq-map is aggregated by price side. To override
+    CoinBoss, configure ARI_STAGE3_LIQUIDATION_MAP_URL with a URL template containing
     {symbol}. The endpoint must return:
       {
         "short_liq_above": <same-quote-currency notional>,
@@ -269,8 +270,8 @@ def fetch_liquidation_notionals(symbol: str, *, now_ms: int | None = None) -> di
       }
     Configure ARI_STAGE3_LIQUIDATION_MAP_API_KEY and
     ARI_STAGE3_LIQUIDATION_MAP_KEY_HEADER if the provider requires authentication.
-    The adapter rejects heatmap intensity, realized liquidation history, stale
-    snapshots, and values that are not explicitly reported as USDT notionals.
+    The custom adapter rejects heatmap intensity, realized liquidation history,
+    stale snapshots, and values without an explicit USD or USDT quote unit.
     """
     template = os.getenv("ARI_STAGE3_LIQUIDATION_MAP_URL", "").strip()
     if not template:
