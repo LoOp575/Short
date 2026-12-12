@@ -78,7 +78,7 @@ class MarketScannerTests(unittest.TestCase):
             "close_time": now + i * 900_000 + 899_999,
             "open": 100.0, "high": 101.0, "low": 99.0, "close": 100.0,
             "volume": 100.0, "taker_buy_volume": 52.0,
-        } for i in range(220)]
+        } for i in range(110)]
         analyze_stage.return_value = {
             "state": "REBOUND_ACTIVE",
             "event": {"timestamp_ms": now + 190 * 900_000 + 899_999},
@@ -90,9 +90,9 @@ class MarketScannerTests(unittest.TestCase):
         })
         self.assertEqual(result["state"], "REBOUND_ACTIVE")
         self.assertEqual(result["stage1_timeframe"], "15m")
-        self.assertEqual(result["candles_15m"], 220)
+        self.assertEqual(result["candles_15m"], 110)
         self.assertEqual(result["candles_5m"], 0)
-        fetch_candles.assert_called_once_with("TESTUSDT", "15m", 220, 900_000)
+        fetch_candles.assert_called_once_with("TESTUSDT", "15m", 110, 900_000)
         self.assertEqual(analyze_stage.call_args.kwargs["interval_ms"], 900_000)
         self.assertEqual(analyze_stage.call_args.kwargs["as_of_ms"], fetch_candles.return_value[-1]["close_time"])
         monitor.assert_not_called()
@@ -104,10 +104,10 @@ class MarketScannerTests(unittest.TestCase):
             "close_time": i * 900_000 + 899_999,
             "open": 100.0, "high": 101.0, "low": 99.0, "close": 100.0,
             "volume": 100.0,
-        } for i in range(203)]
+        } for i in range(96)]
         result = analyze_rebound_sideways(candles, interval_ms=900_000)
         self.assertEqual(result["state"], "INSUFFICIENT_DATA")
-        self.assertEqual(result["required_candles"], 204)
+        self.assertEqual(result["required_candles"], 97)
 
     def test_rolling_24h_low_excludes_candle_at_exact_window_start(self):
         start = 1_800_000_000_000
