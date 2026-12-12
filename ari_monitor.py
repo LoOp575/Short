@@ -14,7 +14,6 @@ from ari_engine import (
     _returns,
     candles_after_event,
     efficiency_ratio,
-    robust_zscore,
     variance_ratio,
 )
 
@@ -47,6 +46,19 @@ def _range_pct(rows: list[dict[str, float]]) -> float:
     return (max(row["high"] for row in rows) - min(row["low"] for row in rows)) / rows[-1]["close"] * 100.0
 
 
+def _volume_robust_zscore(baseline: list[float], current: float) -> float | None:
+    if len(baseline) < 30:
+        return None
+    center = median(baseline)
+    mad = median([abs(value - center) for value in baseline])
+    scale = 1.4826 * mad
+    if scale <= 1e-12:
+        # A small percentage floor prevents a few prior spikes from defining
+        # the scale when the dominant historical regime is perfectly flat.
+        scale = max(abs(center) * 0.05, 1e-12)
+    return (current - center) / scale
+
+
 def _activity_confirmation(
     rows: list[dict[str, float]],
     breakout_indices: tuple[int, int],
@@ -63,8 +75,7 @@ def _activity_confirmation(
     )
     baseline = [row["volume"] for row in rows[max(0, first - 96):first]]
     z_scores = [
-        robust_zscore(baseline, rows[index]["volume"])
-        if len(baseline) >= 30 else None
+        _volume_robust_zscore(baseline, rows[index]["volume"])
         for index in (first, second)
     ]
     flow_pass = (
