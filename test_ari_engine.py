@@ -3,6 +3,36 @@ from ari_gateflow import detect_gateflow
 import unittest
 
 from ari_engine import analyze_ari, candidate_from_24h_low, candidate_from_rolling_24h, analyze_rebound_sideways, efficiency_ratio, robust_zscore, variance_ratio, candles_after_event
+from ari_lifecycle import build_event_lifecycle
+
+
+class EventLifecycleTests(unittest.TestCase):
+    def test_event_id_is_stable_for_same_symbol_and_trigger_candle(self):
+        stage = {"state": "REBOUND_ACTIVE", "event": {"timestamp_ms": 1_800_000_000_299}}
+        first = build_event_lifecycle("btcusdt", stage, observed_at_ms=1_800_000_600_000)
+        second = build_event_lifecycle("BTCUSDT", stage, observed_at_ms=1_800_000_900_000)
+        self.assertEqual(first["event_id"], second["event_id"])
+        self.assertEqual(first["phase"], "REBOUND")
+        self.assertEqual(first["persistence"], "STATELESS_NOT_PERSISTED")
+
+    def test_event_id_changes_when_rebound_trigger_candle_changes(self):
+        first = build_event_lifecycle("ETHUSDT", {"event": {"timestamp_ms": 1000}})
+        second = build_event_lifecycle("ETHUSDT", {"event": {"timestamp_ms": 2000}})
+        self.assertNotEqual(first["event_id"], second["event_id"])
+
+    def test_lifecycle_advances_only_with_observed_evidence(self):
+        stage = {"state": "SIDEWAYS_CONFIRMED", "event": {"timestamp_ms": 1000}}
+        sideways = build_event_lifecycle("SOLUSDT", stage)
+        anomaly = build_event_lifecycle(
+            "SOLUSDT", stage, anomaly={"flags": ["ABNORMAL_QUOTE_VOLUME"]}
+        )
+        self.assertEqual(sideways["phase"], "SIDEWAYS")
+        self.assertEqual(anomaly["phase"], "ANOMALY")
+
+    def test_unconfirmed_rebound_has_no_stable_event_id(self):
+        result = build_event_lifecycle("XRPUSDT", {"state": "REBOUND_ACTIVE", "event": {}})
+        self.assertIsNone(result["event_id"])
+        self.assertEqual(result["phase"], "NEW")
 
 
 class AriEngineTests(unittest.TestCase):
