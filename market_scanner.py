@@ -206,17 +206,17 @@ def _scan_one(ticker: dict[str, Any]) -> dict[str, Any]:
     try:
         # Native 15m candles provide >48h of closed history with fewer
         # requests/data points than the previous 5m-only implementation.
-        # 220 bars cover 55h; 204 valid bars are the minimum for two full
-        # 24h windows plus post-trigger consolidation observation.
+        # 110 bars cover 27.5h; 108 closed bars cover the rolling 24h
+        # window plus enough bars to begin post-trigger consolidation.
         stage_interval_ms = 900_000
-        candles_stage1 = _fetch_candles(symbol, "15m", 220, stage_interval_ms)
-        required_stage1_candles = 2 * (86_400_000 // stage_interval_ms) + 12
+        candles_stage1 = _fetch_candles(symbol, "15m", 110, stage_interval_ms)
+        required_stage1_candles = (86_400_000 // stage_interval_ms) + 12
         if len(candles_stage1) < required_stage1_candles:
             return {
                 **ticker, "state": "INSUFFICIENT_DATA",
                 "reason": (
                     f"Closed 15m history is incomplete: {len(candles_stage1)} available, "
-                    f"{required_stage1_candles} required for full 48h event history."
+                    f"{required_stage1_candles} required for a full rolling 24h window and post-event observation."
                 ),
                 "required_candles": required_stage1_candles,
                 "usable_candles": len(candles_stage1),
