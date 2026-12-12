@@ -95,6 +95,28 @@ class PostSidewaysMonitorTests(unittest.TestCase):
         self.assertEqual(result["state"], "BREAKOUT_PENDING_ACTIVITY")
         self.assertFalse(result["activity_confirmation"]["confirmed"])
 
+    def test_confirms_downside_breakdown_with_sell_flow_and_volume(self):
+        post = flat_post()
+        post.extend([
+            candle(109, 103.70, spread=0.03, volume=250.0, buy_share=0.20),
+            candle(110, 103.60, spread=0.03, volume=260.0, buy_share=0.18),
+        ])
+        rows, stage = fixture(post)
+        result = monitor_post_sideways(rows, stage)
+        self.assertEqual(result["state"], "BEARISH_BREAKDOWN_CONFIRMED")
+        self.assertEqual(result["direction"], "DOWN")
+        self.assertTrue(result["activity_confirmation"]["confirmed"])
+
+    def test_one_candle_downside_excursion_that_returns_inside_is_failed(self):
+        post = flat_post()
+        post.extend([
+            candle(109, 103.70, spread=0.03, volume=120.0, buy_share=0.2),
+            candle(110, 104.00, spread=0.02, volume=110.0, buy_share=0.5),
+        ])
+        rows, stage = fixture(post)
+        result = monitor_post_sideways(rows, stage)
+        self.assertEqual(result["state"], "FAILED_DOWNSIDE_BREAKOUT")
+
     def test_opposite_confirmed_range_break_is_reversal(self):
         post = flat_post()
         post.extend([
