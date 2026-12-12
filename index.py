@@ -18,6 +18,7 @@ from ari_engine import (
     analyze_ari,
     analyze_rebound_sideways,
     candidate_from_rolling_24h,
+    candles_after_event,
 )
 
 app = FastAPI(
@@ -151,11 +152,25 @@ def scan(payload: dict[str, Any]) -> dict[str, Any]:
                 "anomaly_skipped": True,
                 "reason": "Anomaly scan only runs after rebound and sideways confirmation.",
             }
+        event = stage.get("event") or {}
+        event_ts = event.get("timestamp_ms")
+        if not event_ts:
+            return {"state": "EVENT_TIMESTAMP_MISSING", "rebound_sideways": stage, "anomaly": None, "anomaly_skipped": True, "gateflow": {"status": "EVENT_TIMESTAMP_MISSING", "detected": False}}
+
+        post_event_5m = candles_after_event(candles, int(event_ts), 300_000)
+        if len(post_event_5m) >= 30:
+            anomaly_result = analyze_anomalies(post_event_5m)
+            anomaly_result["analysis_window"] = "post_rebound_only"
+            anomaly_result["event_timestamp_ms"] = int(event_ts)
+        else:
+            anomaly_result = {"state": "WAITING_FOR_POST_REBOUND_HISTORY", "available_candles": len(post_event_5m), "required_candles": 30, "analysis_window": "post_rebound_only", "reason": "At least 30 fully post-rebound closed 5m candles are required."}
+
         result = {
             "state": "SIDEWAYS_WITH_ANOMALY_ANALYSIS",
             "rebound_sideways": stage,
-            "anomaly": analyze_anomalies(candles),
+            "anomaly": anomaly_result,
             "anomaly_skipped": False,
+            "anomaly_window": {"event_timestamp_ms": int(event_ts), "available_closed_5m_candles": len(post_event_5m), "scope": "strictly_after_rebound_close"},
             "gateflow": {"status": "NOT_PROVIDED", "detected": False, "timeframe": "15m", "reason": "Provide native closed 15m candles in candles_15m to evaluate GateFlow."},
         }
         candles_15m = payload.get("candles_15m")
@@ -164,7 +179,13 @@ def scan(payload: dict[str, Any]) -> dict[str, Any]:
                 raise ValueError("'candles_15m' must be a non-empty array")
             if len(candles_15m) > 2000:
                 raise HTTPException(status_code=413, detail="maximum 2000 15m candles per request")
-            result["gateflow"] = detect_gateflow(candles_15m, now_ms=payload.get("now_ms"), onboard_ts_ms=payload.get("onboard_ts_ms"), vol24_usd=payload.get("vol24_usd"))
+            post_event_15m = candles_after_event(candles_15m, int(event_ts), 900_000, fully_after=True)
+            if len(post_event_15m) >= 101:
+                result["gateflow"] = detect_gateflow(post_event_15m, now_ms=payload.get("now_ms"), onboard_ts_ms=payload.get("onboard_ts_ms"), vol24_usd=payload.get("vol24_usd"))
+                result["gateflow"]["analysis_window"] = "fully_post_rebound_native_15m"
+                result["gateflow"]["event_timestamp_ms"] = int(event_ts)
+            else:
+                result["gateflow"] = {"status": "WAITING_FOR_POST_REBOUND_HISTORY", "detected": False, "timeframe": "15m", "available_closed_candles": len(post_event_15m), "required_closed_candles": 101, "analysis_window": "fully_post_rebound_native_15m", "event_timestamp_ms": int(event_ts)}
         return result
     except (TypeError, ValueError) as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
