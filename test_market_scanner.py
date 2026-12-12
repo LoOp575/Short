@@ -46,14 +46,36 @@ class MarketScannerTests(unittest.TestCase):
         self.assertEqual(request.call_count, 2)
         sleep.assert_called_once_with(0.25)
 
-    def test_futures_request_does_not_retry_binance_http_418(self):
+    def test_futures_request_fails_over_to_official_alternate_host_on_418(self):
+        class Response:
+            def __enter__(self):
+                return self
+            def __exit__(self, exc_type, exc, tb):
+                return False
+            def read(self):
+                return b'{"ok":true}'
+
         banned = HTTPError(
             "https://fapi.binance.com/test", 418, "I'm a teapot", {}, None,
         )
-        with patch("market_scanner.urlopen", side_effect=banned) as request:
+        with patch("market_scanner.urlopen", side_effect=[banned, Response()]) as request:
+            with patch("market_scanner.time.sleep"):
+                result = _get_futures_json("/test")
+        self.assertTrue(result["ok"])
+        self.assertEqual(request.call_count, 2)
+        self.assertTrue(request.call_args_list[1][0][0].full_url.startswith("https://fapi1.binance.com/"))
+
+    def test_futures_request_reports_418_after_all_official_hosts_fail(self):
+        banned_primary = HTTPError(
+            "https://fapi.binance.com/test", 418, "I'm a teapot", {}, None,
+        )
+        banned_alternate = HTTPError(
+            "https://fapi1.binance.com/test", 418, "I'm a teapot", {}, None,
+        )
+        with patch("market_scanner.urlopen", side_effect=[banned_primary, banned_alternate]) as request:
             with self.assertRaisesRegex(MarketDataError, "HTTP 418"):
                 _get_futures_json("/test")
-        request.assert_called_once()
+        self.assertEqual(request.call_count, 2)
 
     @patch("market_scanner._get_futures_json")
     def test_market_universe_uses_all_trading_usdt_perpetuals(self, get_json):
