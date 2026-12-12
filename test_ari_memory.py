@@ -5,20 +5,21 @@ from ari_memory import calculate_outcome, persist_scan_event
 
 class AriMemoryTests(unittest.TestCase):
     def test_outcome_calculates_return_mfe_and_mae(self):
-        event_close = 1_800_000_000_000
+        trigger_open = 1_800_000_000_000
+        event_close = trigger_open + 300_000
         target = event_close + 5 * 60_000
         candles = [
+            {"timestamp": trigger_open, "close_time": event_close - 1,
+             "high": 150.0, "low": 50.0, "close": 100.0},
             {"timestamp": event_close, "close_time": event_close + 299_999,
-             "high": 101.0, "low": 99.0, "close": 100.0},
-            {"timestamp": target, "close_time": target + 299_999,
              "high": 104.0, "low": 98.0, "close": 102.0},
         ]
         result = calculate_outcome(
             candles,
             event_close_ms=event_close,
-            target_ms=target + 299_999,
+            target_ms=event_close + 299_999,
             reference_price=100.0,
-            now_ms=target + 299_999,
+            now_ms=event_close + 299_999,
         )
         self.assertIsNotNone(result)
         self.assertAlmostEqual(result["return_pct"], 2.0)
