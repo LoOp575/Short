@@ -15,7 +15,7 @@ No liquidation levels or flow values are fabricated by this engine.
 """
 from __future__ import annotations
 
-from math import exp, isfinite, log, sqrt
+from math import exp, isfinite, log
 from random import Random
 from statistics import mean, stdev
 from typing import Any, Iterable
@@ -91,6 +91,8 @@ def _closed_closes(
     candles: Iterable[dict[str, Any]], now_ms: int | None
 ) -> list[float]:
     rows = list(candles)
+    if now_ms is None:
+        raise Stage3DataError("now_ms is required to verify fully closed daily candles")
     if len(rows) < GT_MIN_CLOSED_DAILY_CANDLES:
         raise Stage3DataError(
             f"Stage 3 requires at least {GT_MIN_CLOSED_DAILY_CANDLES} closed 1D candles"
@@ -106,17 +108,17 @@ def _closed_closes(
         closes.append(close)
         stamp = row.get("timestamp", row.get("open_time", row.get("openTime")))
         close_time = row.get("close_time", row.get("closeTime"))
-        if stamp is not None:
-            timestamps.append(int(_finite(stamp, f"daily candle {index} timestamp")))
-        if now_ms is not None:
-            if close_time is not None:
-                if _finite(close_time, f"daily candle {index} close_time") >= now_ms:
-                    raise Stage3DataError("still-open daily candle supplied to Stage 3")
-            elif stamp is None or int(_finite(stamp, f"daily candle {index} timestamp")) + 86_400_000 > now_ms:
-                raise Stage3DataError("daily candle cannot be verified as closed")
-    if timestamps:
-        if len(timestamps) != len(rows):
-            raise Stage3DataError("daily candle timestamps must be present on every row")
+        if stamp is None:
+            raise Stage3DataError(f"daily candle {index} is missing its open timestamp")
+        stamp_value = int(_finite(stamp, f"daily candle {index} timestamp"))
+        timestamps.append(stamp_value)
+        if close_time is not None:
+            if _finite(close_time, f"daily candle {index} close_time") >= now_ms:
+                raise Stage3DataError("still-open daily candle supplied to Stage 3")
+        elif stamp_value + 86_400_000 > now_ms:
+            raise Stage3DataError("daily candle cannot be verified as closed")
+    if len(timestamps) != len(rows):
+        raise Stage3DataError("daily candle timestamps must be present on every row")
         if any(b <= a for a, b in zip(timestamps, timestamps[1:])):
             raise Stage3DataError("daily candle timestamps must be strictly increasing")
         if any(b - a != 86_400_000 for a, b in zip(timestamps, timestamps[1:])):
