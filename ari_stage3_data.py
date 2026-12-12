@@ -99,7 +99,7 @@ def fetch_spot_flow(symbol: str, *, now_ms: int | None = None, window_days: int 
     }
 
 
-def fetch_oi_flow(symbol: str, *, now_ms: int | None = None, history_days: int = 31) -> dict:
+def fetch_oi_flow(symbol: str, *, now_ms: int | None = None, history_days: int = 30) -> dict:
     """Normalize daily USD-M open-interest-value change using robust historical z-score.
 
     For each day, calculate percentage change in sumOpenInterestValue. The
