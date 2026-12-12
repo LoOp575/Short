@@ -99,6 +99,10 @@ def classify_behavior(
         return base
 
     flags = set(anomaly.get("flags") or [])
+    activity_flags = flags.intersection({
+        "ABNORMAL_BASE_VOLUME", "ABNORMAL_QUOTE_VOLUME",
+        "AGGRESSIVE_TAKER_FLOW_OUTLIER",
+    })
     if cvd_direction == "BUY":
         base["bullish_evidence"].append({
             "source": "CYT_FP_LIVE_MULTI_HORIZON_CVD",
@@ -187,7 +191,7 @@ def classify_behavior(
         base["state"] = "POSSIBLE_DISTRIBUTION"
         base["reason_codes"].append("BUY_FLOW_WITH_SELL_ABSORPTION_RESPONSE")
         base["interpretation"] = "Ada tekanan beli lintas horizon tetapi progres naik terbatas. Ini hipotesis distribusi, bukan bukti pelaku tertentu."
-    elif flags or flow.get("is_outlier"):
+    elif activity_flags or flow.get("is_outlier"):
         base["state"] = "ABNORMAL_VOLUME_OR_FLOW"
         base["reason_codes"].append("ACTIVITY_ANOMALY_WITHOUT_ABSORPTION_CONFIRMATION")
         base["interpretation"] = "Aktivitas volume atau taker flow tidak biasa, tetapi bukti belum cukup untuk menyebut akumulasi/distribusi."
