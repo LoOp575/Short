@@ -18,6 +18,7 @@ class Stage3CalibrationTests(unittest.TestCase):
                 "liquidity_pressure": pressure,
                 "baseline_log_return_7d": baseline,
                 "forward_log_return_7d": realized,
+                "snapshot_date": f"2026-01-{(index // 4) + 1:02d}",
             })
         result = calibrate_lambda_walk_forward(samples)
         self.assertAlmostEqual(result["lambda_candidate"], 0.003, places=10)
