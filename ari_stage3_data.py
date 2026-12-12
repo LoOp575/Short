@@ -213,8 +213,12 @@ def fetch_coinboss_liquidation_notionals(symbol: str, *, now_ms: int | None = No
             continue
         price = _finite(item.get("price"), "CoinBoss bin price")
         side = str(item.get("side", "")).lower()
+        if side in ("buy",):
+            side = "long"
+        elif side in ("sell",):
+            side = "short"
         if side not in ("long", "short"):
-            raise Stage3AdapterError("CoinBoss bin side must be long or short")
+            raise Stage3AdapterError("CoinBoss bin side must be long/short or buy/sell")
         if side == "long" and price >= current_price:
             raise Stage3AdapterError("CoinBoss long liquidation bin is not below current price")
         if side == "short" and price < current_price:
