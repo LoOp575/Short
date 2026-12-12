@@ -16,6 +16,7 @@ from urllib.request import Request, urlopen
 from ari_anomaly import analyze_anomalies
 from ari_engine import analyze_rebound_sideways, candles_after_event
 from ari_gateflow import detect_gateflow
+from ari_lifecycle import build_event_lifecycle
 
 BASE_URL = "https://api.binance.com"
 STABLE_BASES = {
@@ -155,6 +156,9 @@ def _scan_one(ticker: dict[str, Any]) -> dict[str, Any]:
             "candles_15m": 0,
         }
         if stage.get("state") != "SIDEWAYS_CONFIRMED":
+            result["event_lifecycle"] = build_event_lifecycle(
+                symbol, stage, observed_at_ms=int(time.time() * 1000)
+            )
             return result
 
         event = stage.get("event") or {}
@@ -184,6 +188,10 @@ def _scan_one(ticker: dict[str, Any]) -> dict[str, Any]:
             result["gateflow"]["event_timestamp_ms"] = int(event_ts)
         else:
             result["gateflow"] = {"status": "WAITING_FOR_POST_REBOUND_HISTORY", "detected": False, "timeframe": "15m", "analysis_window": "fully_post_rebound_native_15m", "event_timestamp_ms": int(event_ts), "available_closed_candles": len(post_event_15m), "required_closed_candles": 101, "reason": "GateFlow needs its full native 15m prior baseline after the rebound event. Earlier candles are not borrowed."}
+        result["event_lifecycle"] = build_event_lifecycle(
+            symbol, stage, anomaly=result.get("anomaly"),
+            gateflow=result.get("gateflow"), observed_at_ms=int(time.time() * 1000)
+        )
         return result
     except (MarketDataError, TypeError, ValueError, KeyError) as exc:
         return {
