@@ -220,11 +220,11 @@ def _scan_one(ticker: dict[str, Any]) -> dict[str, Any]:
     try:
         # Native 15m candles cover the rolling 24h low window plus post-event
         # observation with fewer requests/data points than 5m-only analysis.
-        # 110 bars cover 27.5h; 108 closed bars cover the rolling 24h
-        # window plus enough bars to begin post-trigger consolidation.
+        # 115 bars cover 28.75h; 113 closed bars cover the rolling 24h
+        # window plus enough bars for post-trigger variance-ratio sampling.
         stage_interval_ms = 900_000
-        candles_stage1 = _fetch_candles(symbol, "15m", 110, stage_interval_ms)
-        required_stage1_candles = (86_400_000 // stage_interval_ms) + 12
+        candles_stage1 = _fetch_candles(symbol, "15m", 115, stage_interval_ms)
+        required_stage1_candles = (86_400_000 // stage_interval_ms) + 17
         if len(candles_stage1) < required_stage1_candles:
             return {
                 **ticker, "state": "INSUFFICIENT_DATA",
