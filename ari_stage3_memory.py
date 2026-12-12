@@ -133,7 +133,7 @@ def load_stage3_calibration_samples(*, limit: int = 5000) -> list[dict[str, Any]
         "GET",
         "ari_stage3_daily_inputs",
         params={
-            "select": "liquidity_pressure,forward_log_return_7d,baseline_log_return_7d,snapshot_date",
+            "select": "symbol,liquidity_pressure,forward_log_return_7d,baseline_log_return_7d,snapshot_date",
             "forward_log_return_7d": "not.is.null",
             "order": "snapshot_date.asc",
             "limit": str(min(max(int(limit), 1), 5000)),
@@ -141,6 +141,7 @@ def load_stage3_calibration_samples(*, limit: int = 5000) -> list[dict[str, Any]
     )
     return [
         {
+            "symbol": str(row["symbol"]),
             "liquidity_pressure": float(row["liquidity_pressure"]),
             "forward_log_return_7d": float(row["forward_log_return_7d"]),
             "baseline_log_return_7d": float(row["baseline_log_return_7d"]),
