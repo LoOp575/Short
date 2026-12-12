@@ -411,7 +411,10 @@ def analyze_stage2(
         for row in current
     ]
     mean_close_position = mean(close_positions)
-    closes_above_vwap = sum(1 for row in current if row["close"] > vwap20)
+    closes_above_vwap = sum(
+        1 for index, row in enumerate(rows)
+        if index >= 60 and row["close"] > _vwap(rows[: index + 1], 20)
+    )
     closes_above_vwap_share = closes_above_vwap / DAILY_WINDOW_SIZE
     positive_close_days = sum(
         1 for index in range(1, len(current))
