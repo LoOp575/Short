@@ -85,10 +85,20 @@ function renderStage3(root,row){
  const heading=document.createElement("h3");heading.textContent="3. Tahap 3 · GT Probability Forecast · Candle 1D";root.append(heading);
  const panel=document.createElement("div");panel.className="forecast-panel";root.append(panel);
  const s3=row.stage3||{},history=row.candles_1d_chart||[],prob=s3.probabilities||{},scenarios=s3.scenarios||{};
- const ready=s3.probability_ready===true&&prob.pump!=null&&prob.sideway!=null&&prob.dump!=null;
+ const ready=s3.probability_ready===true&&prob.pump!=null&&prob.sideway!=null&&prob.dump!=null&&Math.abs(Number(prob.pump)+Number(prob.sideway)+Number(prob.dump)-1)<0.001;
  const legend=document.createElement("div");legend.className="forecast-legend";
  [["#48d6a0","Pump"],["#eab308","Sideway"],["#ff737d","Dump"]].forEach(([color,label])=>{const item=document.createElement("span"),sw=document.createElement("i");sw.className="forecast-swatch";sw.style.background=color;item.append(sw,document.createTextNode(label));legend.append(item)});
  panel.append(legend);
+ const input=s3.inputs||{},liq=input.liquidation_map||{},spot=input.spot_flow||{},oi=input.oi_flow||{};
+ const inputGrid=document.createElement("div");inputGrid.className="review-grid";
+ inputGrid.append(
+  reviewCard("Spot Flow",spot.value==null?"belum tersedia":(Number(spot.value)*100).toFixed(2)+"%"),
+  reviewCard("OI Flow",oi.value==null?"belum tersedia":(Number(oi.value)*100).toFixed(2)+"%"),
+  reviewCard("Liquidation Magnet",s3.gt_inputs?.liquidation_magnet==null?"menunggu map":fmt(s3.gt_inputs.liquidation_magnet,4)),
+  reviewCard("Lambda",input.lambda_flow==null?"belum dikalibrasi":fmt(input.lambda_flow,6)),
+  reviewCard("Batas skenario",input.scenario_band?.scenario_band_pct==null?"belum tersedia":fmt(input.scenario_band.scenario_band_pct,2)+"%")
+ );
+ panel.append(inputGrid);
  if(!history.length){const note=document.createElement("p");note.className="forecast-note";note.textContent=s3.reason||"Chart prediksi menunggu koin lolos Tahap 2 dan data candle harian.";panel.append(note);return}
  const width=860,height=330,left=42,right=824,top=18,bottom=278,histEnd=590,horizon=Number(s3.horizon_days||7);
  const allValues=[];
@@ -102,7 +112,8 @@ function renderStage3(root,row){
  const futureX=day=>histEnd+(right-histEnd)*(Number(day)/horizon);
  const svg=svgElement("svg",{viewBox:"0 0 "+width+" "+height,class:"forecast-chart",role:"img","aria-label":"Candlestick historis satu hari dan tiga skenario prediksi GT"});
  for(let i=0;i<=4;i++){const value=min+(max-min)*i/4,yy=y(value);svg.append(svgElement("line",{x1:left,y1:yy,x2:right,y2:yy,stroke:"#253241","stroke-width":1}));const label=svgElement("text",{x:left-7,y:yy+4,"text-anchor":"end",fill:"#91a0af","font-size":10});label.textContent=value>=1?value.toPrecision(5):value.toPrecision(4);svg.append(label)}
- history.forEach((c,i)=>{const x=histX(i),o=Number(c.open),cl=Number(c.close),hi=Number(c.high),lo=Number(c.low),color=cl>=o?"#48d6a0":"#ff737d";svg.append(svgElement("line",{x1:x,y1:y(hi),x2:x,y2:y(lo),stroke:color,"stroke-width":1.2}));const bodyY=Math.min(y(o),y(cl)),bodyH=Math.max(1.5,Math.abs(y(o)-y(cl)));svg.append(svgElement("rect",{x:x-4,y:bodyY,width:8,height:bodyH,fill:color,rx:1}))});
+ const candleWidth=Math.max(2,Math.min(7,(histEnd-left)/Math.max(1,history.length)*0.62));
+ history.forEach((c,i)=>{const x=histX(i),o=Number(c.open),cl=Number(c.close),hi=Number(c.high),lo=Number(c.low),color=cl>=o?"#48d6a0":"#ff737d";svg.append(svgElement("line",{x1:x,y1:y(hi),x2:x,y2:y(lo),stroke:color,"stroke-width":1.1}));const bodyY=Math.min(y(o),y(cl)),bodyH=Math.max(1.2,Math.abs(y(o)-y(cl)));svg.append(svgElement("rect",{x:x-candleWidth/2,y:bodyY,width:candleWidth,height:bodyH,fill:color,rx:0.8}))});
  svg.append(svgElement("line",{x1:histEnd,y1:top,x2:histEnd,y2:bottom,stroke:"#91a0af","stroke-dasharray":"4 4","stroke-width":1}));
  const histLabel=svgElement("text",{x:left,y:height-18,fill:"#91a0af","font-size":10});histLabel.textContent="HISTORI 1D";svg.append(histLabel);
  const futureLabel=svgElement("text",{x:histEnd+8,y:height-18,fill:"#91a0af","font-size":10});futureLabel.textContent="PROYEKSI "+horizon+" HARI";svg.append(futureLabel);
