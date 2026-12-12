@@ -76,7 +76,7 @@ class BehaviorClassifierTests(unittest.TestCase):
             evidence(cvd="MIXED"),
             {"status": "DETECTED", "detected": True, "pattern": "SELL_SPIKE_RECLAIM"},
         )
-        self.assertNotEqual(result["state"], "POSSIBLE_ACCUMULATION")
+        self.assertEqual(result["state"], "MIXED_UNCERTAIN")
 
     def test_non_sideways_stage_does_not_force_a_behavior_label(self):
         result = classify_behavior({"state": "REBOUND_ACTIVE"})
