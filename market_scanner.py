@@ -19,6 +19,7 @@ from ari_gateflow import detect_gateflow
 from ari_lifecycle import build_event_lifecycle
 from ari_classifier import classify_behavior
 from ari_monitor import monitor_post_sideways
+from ari_memory import persist_scan_event
 
 BASE_URL = "https://api.binance.com"
 STABLE_BASES = {
@@ -163,6 +164,12 @@ def _scan_one(ticker: dict[str, Any]) -> dict[str, Any]:
             result["event_lifecycle"] = build_event_lifecycle(
                 symbol, stage, observed_at_ms=int(time.time() * 1000)
             )
+            result["memory"] = persist_scan_event(
+                symbol=symbol, stage=stage, lifecycle=result["event_lifecycle"],
+                behavior=result.get("behavior"), monitor=result.get("post_sideways"),
+                gateflow=result.get("gateflow"), candles=candles_5m,
+                observed_at_ms=int(time.time() * 1000),
+            )
             return result
 
         event = stage.get("event") or {}
@@ -197,6 +204,12 @@ def _scan_one(ticker: dict[str, Any]) -> dict[str, Any]:
         result["event_lifecycle"] = build_event_lifecycle(
             symbol, stage, anomaly=result.get("anomaly"),
             gateflow=result.get("gateflow"), observed_at_ms=int(time.time() * 1000)
+        )
+        result["memory"] = persist_scan_event(
+            symbol=symbol, stage=stage, lifecycle=result["event_lifecycle"],
+            anomaly=result.get("anomaly"), behavior=result.get("behavior"),
+            monitor=result.get("post_sideways"), gateflow=result.get("gateflow"),
+            candles=candles_5m, observed_at_ms=int(time.time() * 1000),
         )
         return result
     except (MarketDataError, TypeError, ValueError, KeyError) as exc:
