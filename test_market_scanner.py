@@ -143,6 +143,7 @@ class MarketScannerTests(unittest.TestCase):
         self.assertEqual(result["state"], "REBOUND_ACTIVE")
         self.assertEqual(result["stage1_timeframe"], "15m")
         self.assertEqual(result["candles_15m"], 115)
+        self.assertEqual(result["stage1_candles_15m"], 115)
         self.assertEqual(result["candles_5m"], 0)
         fetch_candles.assert_called_once_with("TESTUSDT", "15m", 115, 900_000)
         self.assertEqual(analyze_stage.call_args.kwargs["interval_ms"], 900_000)
