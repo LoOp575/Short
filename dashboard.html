@@ -97,6 +97,7 @@ function renderStage3(root,row){
   reviewCard("Spot Flow",spot.value==null?"belum tersedia":(Number(spot.value)*100).toFixed(2)+"%"),
   reviewCard("OI Flow",oi.value==null?"belum tersedia":(Number(oi.value)*100).toFixed(2)+"%"),
   reviewCard("Liquidation Magnet",s3.gt_inputs?.liquidation_magnet==null?"menunggu map":fmt(s3.gt_inputs.liquidation_magnet,4)),
+  reviewCard("Liquidation Map",liq.short_liq_above==null?"belum tersedia":(liq.provider||"Provider")+" · "+(liq.estimate_type||"MODEL_ESTIMATED")+" · Short "+fmt(liq.short_liq_above,0)+" / Long "+fmt(liq.long_liq_below,0)+" "+(liq.quote_asset||"USD")),
   reviewCard("Lambda",input.lambda_flow==null?"belum dikalibrasi":fmt(input.lambda_flow,6)),
   reviewCard("Batas skenario",input.scenario_band?.scenario_band_pct==null?"belum tersedia":fmt(input.scenario_band.scenario_band_pct,2)+"%")
  );
