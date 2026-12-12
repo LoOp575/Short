@@ -177,7 +177,7 @@ def candidate_from_rolling_24h(candles: Iterable[dict[str, Any]], *,
     if end_ms <= 0:
         raise ValueError("as_of_ms must be a positive Unix-millisecond timestamp")
     start_ms = end_ms - 86_400_000
-    window = [(ts, low) for ts, low in parsed if start_ms <= ts <= end_ms]
+    window = [(ts, low) for ts, low in parsed if start_ms < ts <= end_ms]
     if not window:
         raise ValueError("no candles found in the requested 24h window")
     if interval_ms <= 0:
@@ -253,7 +253,7 @@ def analyze_rebound_sideways(candles: Iterable[dict[str, Any]], *,
                              er_threshold: float = 0.20,
                              vr_threshold: float = 0.86,
                              compression_threshold: float = 0.80,
-                             interval_ms: int = 900_000) -> dict[str, Any]:
+                             interval_ms: int = 300_000) -> dict[str, Any]:
     """Event-conditioned rolling-24h rebound and sideways analysis.
 
     The candle interval is explicit rather than hard-coded to 5m. Stage 1
