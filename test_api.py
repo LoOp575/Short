@@ -102,6 +102,7 @@ class AriApiTests(unittest.TestCase):
         self.assertIsNone(body["anomaly"])
         self.assertEqual(body["behavior"]["state"], "UNRESOLVED")
         self.assertIn("SIDEWAYS_NOT_CONFIRMED", body["behavior"]["reason_codes"])
+        self.assertEqual(body["post_sideways"]["state"], "WAITING_FOR_EVENT")
 
     def test_analyze_rejects_missing_candles(self):
         response = self.client.post("/api/analyze", json={})
