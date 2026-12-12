@@ -177,7 +177,7 @@ def candidate_from_rolling_24h(candles: Iterable[dict[str, Any]], *,
     if end_ms <= 0:
         raise ValueError("as_of_ms must be a positive Unix-millisecond timestamp")
     start_ms = end_ms - 86_400_000
-    window = [(ts, low) for ts, low in parsed if start_ms <= ts <= end_ms]
+    window = [(ts, low) for ts, low in parsed if start_ms < ts <= end_ms]
     if not window:
         raise ValueError("no candles found in the requested 24h window")
     if interval_ms <= 0:
@@ -252,52 +252,77 @@ def analyze_rebound_sideways(candles: Iterable[dict[str, Any]], *,
                              min_rebound_pct: float = 3.0,
                              er_threshold: float = 0.20,
                              vr_threshold: float = 0.86,
-                             compression_threshold: float = 0.80) -> dict[str, Any]:
-    """Event-conditioned 5m pipeline: rebound gate, then sideways confirmation.
+                             compression_threshold: float = 0.80,
+                             interval_ms: int = 300_000) -> dict[str, Any]:
+    """Event-conditioned rolling-24h rebound and sideways analysis.
 
-    The 1m leg of CYT's multi-scale VR is deliberately not synthesized from 5m.
-    VR here is a 5m-only reference metric and its threshold remains provisional.
+    The candle interval is explicit rather than hard-coded to 5m. Stage 1
+    currently uses native 15m candles to reduce request pressure while keeping
+    the same rebound and sideways metrics. All rolling windows are time-based.
     """
     raw_rows = list(candles)
-    if len(raw_rows) < 48:
+    if interval_ms <= 0 or 86_400_000 % interval_ms:
+        raise ValueError("interval_ms must divide a 24-hour day exactly")
+    bars_per_day = 86_400_000 // interval_ms
+    required_candles = bars_per_day + 1
+    if len(raw_rows) < required_candles:
         return {
             "state": "INSUFFICIENT_DATA",
-            "required_candles": 48,
+            "required_candles": required_candles,
             "usable_candles": len(raw_rows),
+            "timeframe_interval_ms": interval_ms,
         }
 
     rows = _clean_candles(raw_rows)
-    if len(rows) < 48:
+    if len(rows) < required_candles:
         return {
             "state": "INSUFFICIENT_DATA",
-            "required_candles": 48,
+            "required_candles": required_candles,
             "usable_candles": len(rows),
+            "timeframe_interval_ms": interval_ms,
             "reason": "too few valid OHLCV candles",
         }
 
     latest_price = price if price is not None else rows[-1]["close"]
-    rebound = candidate_from_rolling_24h(
-        raw_rows,
-        price=latest_price,
-        as_of_ms=as_of_ms,
-        min_rebound_pct=min_rebound_pct,
-    )
-    # Anchor sideways analysis to the latest CLOSED rebound event.
-    # The latest 12 candles must occur after the rebound trigger, never before it.
     timed_rows = []
     for row in rows:
         ts = row.get("close_time")
         if ts is None:
             ts = row.get("timestamp", row.get("open_time", row.get("time")))
             if ts is not None:
-                ts = int(ts) + 299_999
+                ts = int(ts) + interval_ms - 1
         try:
             timed_rows.append((int(ts), row))
         except (TypeError, ValueError):
             timed_rows.append((0, row))
+
+    # Anchor all rolling windows to the latest fully closed candle. The live
+    # ticker price is still used for the current rebound percentage.
+    latest_closed_ms = timed_rows[-1][0]
+    try:
+        rebound = candidate_from_rolling_24h(
+            raw_rows,
+            price=latest_price,
+            as_of_ms=as_of_ms if as_of_ms is not None else latest_closed_ms,
+            min_rebound_pct=min_rebound_pct,
+            interval_ms=interval_ms,
+        )
+    except ValueError as exc:
+        reason = str(exc)
+        if any(marker in reason for marker in (
+            "insufficient history", "missing candle", "no candles found",
+        )):
+            return {
+                "state": "INSUFFICIENT_DATA",
+                "reason": reason,
+                "usable_candles": len(rows),
+                "required_candles": required_candles,
+                "timeframe_interval_ms": interval_ms,
+            }
+        raise
+
     event_indices = []
-    interval_ms = 300_000
-    for i in range(288, len(timed_rows)):
+    for i in range(bars_per_day, len(timed_rows)):
         ts, row = timed_rows[i]
         prior_ts, prior_row = timed_rows[i - 1]
         if ts <= 0 or prior_ts <= 0:
@@ -308,9 +333,9 @@ def analyze_rebound_sideways(candles: Iterable[dict[str, Any]], *,
         prior_window = [item for stamp, item in timed_rows[:i] if prior_start < stamp <= prior_ts]
         if not window or not prior_window:
             continue
-        window_stamps = [stamp for stamp, item in timed_rows[:i + 1] if window_start < stamp <= ts]
-        prior_stamps = [stamp for stamp, item in timed_rows[:i] if prior_start < stamp <= prior_ts]
-        if len(window_stamps) != 288 or len(prior_stamps) != 288:
+        window_stamps = [stamp for stamp, _ in timed_rows[:i + 1] if window_start < stamp <= ts]
+        prior_stamps = [stamp for stamp, _ in timed_rows[:i] if prior_start < stamp <= prior_ts]
+        if len(window_stamps) != bars_per_day or len(prior_stamps) != bars_per_day:
             continue
         if any(b - a != interval_ms for a, b in zip(window_stamps, window_stamps[1:])):
             continue
@@ -330,7 +355,7 @@ def analyze_rebound_sideways(candles: Iterable[dict[str, Any]], *,
             "sideways": None,
             "event": {"status": "WAITING_FOR_CLOSED_REBOUND_CROSS"},
             "reason": (
-                "The live price meets the rebound threshold, but no closed 5m candle has confirmed the rebound event yet."
+                "Live price meets the 24h-low rebound threshold; waiting for a closed candle to confirm the event."
                 if rebound["passed"] else "No closed rebound-cross event was found in the available history."
             ),
         }
@@ -338,7 +363,7 @@ def analyze_rebound_sideways(candles: Iterable[dict[str, Any]], *,
     event_index = event_indices[-1]
     post_rebound = rows[event_index:]
     event_timestamp = timed_rows[event_index][0]
-    if len(post_rebound) < 12:
+    if len(post_rebound) < 17:
         return {
             "state": "REBOUND_ACTIVE",
             "rebound": rebound,
@@ -347,9 +372,9 @@ def analyze_rebound_sideways(candles: Iterable[dict[str, Any]], *,
                 "status": "POST_REBOUND_OBSERVATION",
                 "timestamp_ms": event_timestamp,
                 "closed_candles_after_trigger": max(0, len(post_rebound) - 1),
-                "required_closed_candles": 12,
+                "required_closed_candles_after_trigger": 16,
             },
-            "reason": "Rebound is confirmed; waiting for at least 12 closed post-rebound candles before testing consolidation.",
+            "reason": "Rebound is confirmed; waiting for 16 closed candles after the rebound trigger before testing consolidation.",
         }
 
     closes = [row["close"] for row in post_rebound]
@@ -368,7 +393,7 @@ def analyze_rebound_sideways(candles: Iterable[dict[str, Any]], *,
             "reason": "Not enough post-rebound returns for the configured sideways metrics.",
         }
     er = efficiency_ratio(recent_returns)
-    vr_5m = variance_ratio(vr_returns, q=4)
+    vr_value = variance_ratio(vr_returns, q=4)
 
     recent = post_rebound[-12:]
     recent_range_pct = (
@@ -377,8 +402,6 @@ def analyze_rebound_sideways(candles: Iterable[dict[str, Any]], *,
         max(recent[-1]["close"], EPS) * 100.0
     )
 
-    # Compare post-rebound consolidation with the pre-event volatility regime.
-    # Neither post-trigger candles nor the current range enter this baseline.
     history = rows[max(0, event_index - 72):event_index]
     baseline_ranges = []
     for offset in range(max(0, len(history) - 11)):
@@ -396,6 +419,7 @@ def analyze_rebound_sideways(candles: Iterable[dict[str, Any]], *,
             "rebound": rebound,
             "required_baseline_windows": 12,
             "available_baseline_windows": len(baseline_ranges),
+            "timeframe_interval_ms": interval_ms,
         }
 
     baseline_range_median = median(baseline_ranges)
@@ -403,9 +427,8 @@ def analyze_rebound_sideways(candles: Iterable[dict[str, Any]], *,
         recent_range_pct / baseline_range_median
         if baseline_range_median > EPS else 1.0
     )
-
     er_pass = er <= er_threshold
-    vr_pass = vr_5m <= vr_threshold
+    vr_pass = vr_value <= vr_threshold
     compression_pass = compression_ratio <= compression_threshold
     confirmed = er_pass and vr_pass and compression_pass
 
@@ -422,31 +445,32 @@ def analyze_rebound_sideways(candles: Iterable[dict[str, Any]], *,
             "confirmed": confirmed,
             "checks": {
                 "efficiency_ratio_pass": er_pass,
-                "variance_ratio_5m_pass": vr_pass,
+                "variance_ratio_pass": vr_pass,
                 "range_compression_pass": compression_pass,
             },
             "metrics": {
                 "efficiency_ratio_12": round(er, 6),
-                "variance_ratio_5m_q4": round(vr_5m, 6),
+                "variance_ratio_q4": round(vr_value, 6),
                 "recent_range_pct_12bars": round(recent_range_pct, 6),
                 "baseline_range_median_pct": round(baseline_range_median, 6),
                 "range_compression_ratio": round(compression_ratio, 6),
             },
             "thresholds": {
                 "efficiency_ratio_max": er_threshold,
-                "variance_ratio_5m_max": vr_threshold,
+                "variance_ratio_max": vr_threshold,
                 "range_compression_ratio_max": compression_threshold,
             },
-            "timeframe": "5m",
+            "timeframe": f"{interval_ms // 60_000}m" if interval_ms < 3_600_000 else f"{interval_ms // 3_600_000}h",
+            "timeframe_interval_ms": interval_ms,
+            "bars_per_day": bars_per_day,
             "multi_scale_1m_used": False,
-            "vr_threshold_status": "provisional_centered_log_return_vr_requires_recalibration",
+            "vr_threshold_status": "provisional_centered_log_return_vr_requires_recalibration_for_selected_timeframe",
         },
         "risk_note": (
             "Sideways confirmation is a research classification, not an entry signal. "
-            "Thresholds require event-conditioned backtesting."
+            "Thresholds require event-conditioned backtesting for the selected timeframe."
         ),
     }
-
 
 def analyze_ari(candles: Iterable[dict[str, Any]], *,
                 min_candles: int = 30,

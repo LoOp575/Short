@@ -1,7 +1,9 @@
 import unittest
 from unittest.mock import patch
+from urllib.error import HTTPError
 
-from market_scanner import market_universe, parse_binance_klines, _scan_one
+from market_scanner import market_universe, parse_binance_klines, _scan_one, _get_futures_json, MarketDataError
+from ari_engine import analyze_rebound_sideways, candidate_from_rolling_24h
 from index import app
 from fastapi.testclient import TestClient
 
@@ -23,6 +25,57 @@ class MarketScannerTests(unittest.TestCase):
         self.assertEqual(candles[-1]["close_time"], now - 1)
         self.assertEqual(candles[-1]["taker_buy_volume"], 70.0)
         self.assertEqual(candles[-1]["quote_volume"], 1296.0)
+
+    def test_futures_request_retries_http_429(self):
+        class Response:
+            def __enter__(self):
+                return self
+            def __exit__(self, exc_type, exc, tb):
+                return False
+            def read(self):
+                return b'{"ok":true}'
+
+        rate_limit = HTTPError(
+            "https://fapi.binance.com/test", 429, "Too Many Requests",
+            {"Retry-After": "0.25"}, None,
+        )
+        with patch("market_scanner.urlopen", side_effect=[rate_limit, Response()]) as request:
+            with patch("market_scanner.time.sleep") as sleep:
+                result = _get_futures_json("/test")
+        self.assertTrue(result["ok"])
+        self.assertEqual(request.call_count, 2)
+        sleep.assert_called_once_with(0.25)
+
+    def test_futures_request_fails_over_to_official_alternate_host_on_418(self):
+        class Response:
+            def __enter__(self):
+                return self
+            def __exit__(self, exc_type, exc, tb):
+                return False
+            def read(self):
+                return b'{"ok":true}'
+
+        banned = HTTPError(
+            "https://fapi.binance.com/test", 418, "I'm a teapot", {}, None,
+        )
+        with patch("market_scanner.urlopen", side_effect=[banned, Response()]) as request:
+            with patch("market_scanner.time.sleep"):
+                result = _get_futures_json("/test")
+        self.assertTrue(result["ok"])
+        self.assertEqual(request.call_count, 2)
+        self.assertTrue(request.call_args_list[1][0][0].full_url.startswith("https://fapi1.binance.com/"))
+
+    def test_futures_request_reports_418_after_all_official_hosts_fail(self):
+        banned_primary = HTTPError(
+            "https://fapi.binance.com/test", 418, "I'm a teapot", {}, None,
+        )
+        banned_alternate = HTTPError(
+            "https://fapi1.binance.com/test", 418, "I'm a teapot", {}, None,
+        )
+        with patch("market_scanner.urlopen", side_effect=[banned_primary, banned_alternate]) as request:
+            with self.assertRaisesRegex(MarketDataError, "HTTP 418"):
+                _get_futures_json("/test")
+        self.assertEqual(request.call_count, 2)
 
     @patch("market_scanner._get_futures_json")
     def test_market_universe_uses_all_trading_usdt_perpetuals(self, get_json):
@@ -64,35 +117,78 @@ class MarketScannerTests(unittest.TestCase):
         result = market_universe()
         self.assertEqual(len(result), 125)
 
+    @patch("market_scanner.persist_scan_event")
     @patch("market_scanner.monitor_post_sideways")
     @patch("market_scanner.analyze_rebound_sideways")
     @patch("market_scanner._fetch_candles")
-    def test_scanner_attaches_post_sideways_monitor_before_sideways_confirmation(
-        self, fetch_candles, analyze_stage, monitor
+    def test_stage1_uses_native_15m_history_and_defers_5m_followups(
+        self, fetch_candles, analyze_stage, monitor, persist
     ):
         now = 1_800_000_000_000
         fetch_candles.return_value = [{
-            "timestamp": now + i * 300_000,
-            "close_time": now + i * 300_000 + 299_999,
+            "timestamp": now + i * 900_000,
+            "close_time": now + i * 900_000 + 899_999,
             "open": 100.0, "high": 101.0, "low": 99.0, "close": 100.0,
             "volume": 100.0, "taker_buy_volume": 52.0,
-        } for i in range(576)]
+        } for i in range(115)]
         analyze_stage.return_value = {
             "state": "REBOUND_ACTIVE",
-            "event": {"timestamp_ms": now + 287 * 300_000 + 299_999},
+            "event": {"timestamp_ms": now + 190 * 900_000 + 899_999},
             "rebound": {"passed": False, "rebound_from_24h_low_pct": 2.0},
-        }
-        monitor.return_value = {
-            "state": "SIDEWAYS_MONITORING",
-            "anchor": {"range_high": 101.0, "range_low": 99.0},
         }
         result = _scan_one({
             "symbol": "TESTUSDT", "last_price": 100.0,
             "quote_volume_24h": 1_000_000.0, "change_24h_pct": 0.0,
         })
         self.assertEqual(result["state"], "REBOUND_ACTIVE")
-        self.assertEqual(result["post_sideways"]["state"], "SIDEWAYS_MONITORING")
-        monitor.assert_called_once()
+        self.assertEqual(result["stage1_timeframe"], "15m")
+        self.assertEqual(result["candles_15m"], 115)
+        self.assertEqual(result["stage1_candles_15m"], 115)
+        self.assertEqual(result["candles_5m"], 0)
+        fetch_candles.assert_called_once_with("TESTUSDT", "15m", 115, 900_000)
+        self.assertEqual(analyze_stage.call_args.kwargs["interval_ms"], 900_000)
+        self.assertEqual(analyze_stage.call_args.kwargs["as_of_ms"], fetch_candles.return_value[-1]["close_time"])
+        monitor.assert_not_called()
+        persist.assert_called_once()
+
+    def test_stage1_reports_correct_minimum_for_selected_timeframe(self):
+        candles = [{
+            "timestamp": i * 900_000,
+            "close_time": i * 900_000 + 899_999,
+            "open": 100.0, "high": 101.0, "low": 99.0, "close": 100.0,
+            "volume": 100.0,
+        } for i in range(96)]
+        result = analyze_rebound_sideways(candles, interval_ms=900_000)
+        self.assertEqual(result["state"], "INSUFFICIENT_DATA")
+        self.assertEqual(result["required_candles"], 97)
+
+    def test_missing_candle_gap_is_insufficient_data_not_scan_error(self):
+        start = 1_800_000_000_000
+        candles = [{
+            "timestamp": start + i * 900_000,
+            "close_time": start + i * 900_000 + 899_999,
+            "open": 100.0, "high": 101.0, "low": 99.0, "close": 100.0,
+            "volume": 100.0,
+        } for i in range(98) if i != 50]
+        result = analyze_rebound_sideways(candles, interval_ms=900_000)
+        self.assertEqual(result["state"], "INSUFFICIENT_DATA")
+        self.assertIn("missing candle gap", result["reason"])
+
+    def test_rolling_24h_low_excludes_candle_at_exact_window_start(self):
+        start = 1_800_000_000_000
+        candles = [{
+            "timestamp": start + i * 900_000,
+            "close_time": start + i * 900_000 + 899_999,
+            "open": 10.0, "high": 10.5,
+            "low": 1.0 if i == 0 else 10.0,
+            "close": 10.0, "volume": 100.0,
+        } for i in range(97)]
+        result = candidate_from_rolling_24h(
+            candles, price=10.3, as_of_ms=candles[-1]["close_time"],
+            min_rebound_pct=3.0, interval_ms=900_000,
+        )
+        self.assertAlmostEqual(result["low_24h"], 10.0)
+        self.assertAlmostEqual(result["rebound_from_24h_low_pct"], 3.0, places=6)
 
     @patch("index.scan_market")
     def test_market_scan_endpoint_returns_unlimited_futures_scan(self, scan_market_mock):
