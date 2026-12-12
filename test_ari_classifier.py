@@ -85,10 +85,10 @@ class BehaviorClassifierTests(unittest.TestCase):
 
     def test_breakout_and_reversal_are_explicitly_deferred(self):
         result = classify_behavior(sideways_stage(), evidence())
-        self.assertFalse(result["post_sideways_monitoring"]["implemented"])
+        self.assertTrue(result["post_sideways_monitoring"]["implemented"])
         self.assertEqual(
             result["post_sideways_monitoring"]["reserved_states"],
-            ["BREAKOUT_CONFIRMED", "REVERSAL_CONFIRMED"],
+            ["BREAKOUT_CONFIRMED", "BEARISH_BREAKDOWN_CONFIRMED", "FAILED_UPSIDE_BREAKOUT", "FAILED_DOWNSIDE_BREAKOUT", "REVERSAL_CONFIRMED"],
         )
 
 
