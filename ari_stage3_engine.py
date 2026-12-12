@@ -108,9 +108,12 @@ def _closed_closes(
         close_time = row.get("close_time", row.get("closeTime"))
         if stamp is not None:
             timestamps.append(int(_finite(stamp, f"daily candle {index} timestamp")))
-        if close_time is not None and now_ms is not None:
-            if _finite(close_time, f"daily candle {index} close_time") >= now_ms:
-                raise Stage3DataError("still-open daily candle supplied to Stage 3")
+        if now_ms is not None:
+            if close_time is not None:
+                if _finite(close_time, f"daily candle {index} close_time") >= now_ms:
+                    raise Stage3DataError("still-open daily candle supplied to Stage 3")
+            elif stamp is None or int(_finite(stamp, f"daily candle {index} timestamp")) + 86_400_000 > now_ms:
+                raise Stage3DataError("daily candle cannot be verified as closed")
     if timestamps:
         if len(timestamps) != len(rows):
             raise Stage3DataError("daily candle timestamps must be present on every row")
@@ -183,8 +186,6 @@ def analyze_gt_probability(
 
     lambda_value = _finite(lambda_flow, "lambda_flow")
     band = _finite(scenario_band_pct, "scenario_band_pct") / 100.0
-    if lambda_value < 0:
-        raise Stage3DataError("lambda_flow must be non-negative")
     if band <= 0:
         raise Stage3DataError("scenario_band_pct must be positive")
 
@@ -300,6 +301,6 @@ def analyze_gt_probability(
         result["expected_value_status"] = "CALCULATED_FROM_SUPPLIED_TP_SL_INPUTS"
     else:
         result["expected_value"] = None
-        result["expected_value_status"] = "DEFERRED_UNTIL_STAGE4_TP_SL_PARAMETERS"
+        result["expected_value_status"] = "OUT_OF_SCOPE_FOR_STAGE3_PRICE_PROBABILITY"
 
     return result
