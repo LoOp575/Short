@@ -200,6 +200,13 @@ def _scan_one(ticker: dict[str, Any]) -> dict[str, Any]:
                 "forward_to_stage3": False,
                 "reason": "Tahap 2 hanya berjalan setelah Tahap 1 mengonfirmasi rebound dan sideways.",
             },
+            "stage3": {
+                "stage": 3,
+                "model": "ARI-Stage3-GT-Liquidity-GBM",
+                "status": "NOT_ELIGIBLE_STAGE2",
+                "probability_ready": False,
+                "reason": "Tahap 3 hanya menerima koin yang PASS dari Tahap 2.",
+            },
         }
         if stage.get("state") == "SIDEWAYS_CONFIRMED":
             try:
@@ -210,6 +217,36 @@ def _scan_one(ticker: dict[str, Any]) -> dict[str, Any]:
                     symbol=symbol,
                     now_ms=int(time.time() * 1000),
                 )
+                if result["stage2"].get("forward_to_stage3") is True:
+                    result["stage3"] = {
+                        "stage": 3,
+                        "model": "ARI-Stage3-GT-Liquidity-GBM",
+                        "status": "WAITING_FOR_LIQUIDITY_INPUT_ADAPTER",
+                        "probability_ready": False,
+                        "horizon_days": 7,
+                        "required_inputs": [
+                            "spot_flow_normalized",
+                            "oi_flow_normalized",
+                            "short_liq_above",
+                            "long_liq_below",
+                            "lambda_flow",
+                            "scenario_band_pct",
+                        ],
+                        "reason": (
+                            "GT formula engine is implemented, but live Stage 3 output "
+                            "is held until normalized spot/OI flows, a genuine liquidation-level "
+                            "map, and calibrated lambda/scenario thresholds are supplied. "
+                            "Historical force orders are not treated as a future liquidation map."
+                        ),
+                    }
+                else:
+                    result["stage3"] = {
+                        "stage": 3,
+                        "model": "ARI-Stage3-GT-Liquidity-GBM",
+                        "status": "NOT_ELIGIBLE_STAGE2",
+                        "probability_ready": False,
+                        "reason": "Tahap 2 belum menghasilkan PASS.",
+                    }
             except (MarketDataError, Stage2DataError, TypeError, ValueError, KeyError) as exc:
                 result["stage2"] = {
                     "ok": False,
@@ -220,6 +257,13 @@ def _scan_one(ticker: dict[str, Any]) -> dict[str, Any]:
                     "status": "DAILY_HISTORY_UNAVAILABLE",
                     "reason": str(exc),
                     "required_closed_daily_candles": 90,
+                }
+                result["stage3"] = {
+                    "stage": 3,
+                    "model": "ARI-Stage3-GT-Liquidity-GBM",
+                    "status": "NOT_ELIGIBLE_STAGE2",
+                    "probability_ready": False,
+                    "reason": "Tahap 2 tidak tersedia atau belum menghasilkan PASS.",
                 }
         if stage.get("state") != "SIDEWAYS_CONFIRMED":
             result["event_lifecycle"] = build_event_lifecycle(
