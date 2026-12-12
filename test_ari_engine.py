@@ -131,6 +131,39 @@ class AriEngineTests(unittest.TestCase):
         self.assertEqual(result["state"], "WAITING_FOR_REBOUND")
         self.assertFalse(result["rebound"]["passed"])
 
+    def test_historical_rebound_event_survives_current_retracement_below_three_percent(self):
+        start = 1_800_000_000_000
+        candles = []
+        for i in range(576):
+            if i < 288:
+                close = 101.0
+                low = 100.0
+                high = 101.2
+            elif i == 288:
+                close = 104.0
+                low = 103.8
+                high = 104.2
+            else:
+                close = 104.01 if i % 2 else 103.99
+                low = 103.98
+                high = 104.02
+            candles.append({
+                "timestamp": start + i * 300_000,
+                "open": close,
+                "high": high,
+                "low": low,
+                "close": close,
+                "volume": 1000.0,
+            })
+        # The current 24h low is now post-event; the latest price is less than
+        # 3% above it, but the closed historical rebound event must remain visible.
+        result = analyze_rebound_sideways(
+            candles, as_of_ms=start + 575 * 300_000 + 299_999
+        )
+        self.assertFalse(result["rebound"]["passed"])
+        self.assertEqual(result["event"]["status"], "REBOUND_CONFIRMED")
+        self.assertEqual(result["event"]["timestamp_ms"], start + 288 * 300_000 + 299_999)
+
     def test_rebound_sideways_pipeline_confirms_compressed_range(self):
         import math
         start = 1_800_000_000_000
