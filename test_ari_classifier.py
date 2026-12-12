@@ -83,7 +83,7 @@ class BehaviorClassifierTests(unittest.TestCase):
         self.assertEqual(result["state"], "UNRESOLVED")
         self.assertIn("SIDEWAYS_NOT_CONFIRMED", result["reason_codes"])
 
-    def test_breakout_and_reversal_are_explicitly_deferred(self):
+    def test_breakout_and_reversal_monitor_is_declared_separate(self):
         result = classify_behavior(sideways_stage(), evidence())
         self.assertTrue(result["post_sideways_monitoring"]["implemented"])
         self.assertEqual(
