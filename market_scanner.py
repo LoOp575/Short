@@ -211,8 +211,8 @@ def _fetch_candles(symbol: str, interval: str, limit: int, interval_ms: int) -> 
 def _scan_one(ticker: dict[str, Any]) -> dict[str, Any]:
     symbol = ticker["symbol"]
     try:
-        # Native 15m candles provide >48h of closed history with fewer
-        # requests/data points than the previous 5m-only implementation.
+        # Native 15m candles cover the rolling 24h low window plus post-event
+        # observation with fewer requests/data points than 5m-only analysis.
         # 110 bars cover 27.5h; 108 closed bars cover the rolling 24h
         # window plus enough bars to begin post-trigger consolidation.
         stage_interval_ms = 900_000
