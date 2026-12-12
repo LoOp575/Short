@@ -122,7 +122,7 @@ def monitor_post_sideways(
     try:
         pre_event = [
             row for row in candles
-            if _close_time(row) <= event_ts
+            if _close_time(row) < event_ts
         ][-72:]
         post_event_raw = candles_after_event(candles, event_ts, INTERVAL_MS)
     except (TypeError, ValueError):
