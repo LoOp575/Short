@@ -63,7 +63,7 @@ def persist_stage3_daily_sample(
             prefer="resolution=ignore-duplicates,return=minimal",
         )
         return {"status": "stored_or_already_present", "symbol": symbol, "snapshot_date": snapshot_date}
-    except MemoryStoreError as exc:
+    except (MemoryStoreError, TypeError, ValueError) as exc:
         return {"status": "error", "reason": str(exc)[:300]}
 
 
