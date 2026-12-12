@@ -88,6 +88,7 @@ function selectRow(row){
  const heading=document.createElement("h3");heading.textContent="1. Mengapa koin ini masuk atau belum masuk kandidat";root.append(heading);
  if(row.state==="SCAN_ERROR")reviewLine(root,"Pemindaian gagal pada pasangan ini: "+(row.reason||"detail error tidak tersedia")+". Data belum cukup untuk memberi penilaian.");
  else if(row.state==="INSUFFICIENT_DATA")reviewLine(root,row.reason||"Riwayat candle tertutup belum cukup untuk evaluasi penuh 24 jam.");
+ else if(!reb.passed&&stage.event?.timestamp_ms)reviewLine(root,"Rebound 3% pernah terkonfirmasi pada event historis, tetapi harga sekarang sudah turun di bawah ambang relatif terhadap rolling low terbaru. Post-sideways monitor tetap mengikuti rentang event tersebut.");
  else if(!reb.passed)reviewLine(root,"Belum lolos gerbang rebound. Harga baru bergerak "+fmt(reb.rebound_from_24h_low_pct,2)+"% dari low 24 jam, sedangkan ambang screening adalah minimal "+fmt(reb.min_rebound_pct,2)+"%. Mesin menunggu, bukan menyatakan koin buruk.");
  else reviewLine(root,"Lolos gerbang rebound: kenaikan dari low 24 jam sebesar "+fmt(reb.rebound_from_24h_low_pct,2)+"%, melewati ambang minimal "+fmt(reb.min_rebound_pct,2)+"%. Ini hanya syarat awal, belum sinyal beli.");
  const event=stage.event||{};
