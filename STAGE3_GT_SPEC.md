@@ -94,7 +94,7 @@ The migration `supabase/migrations/20261212_ari_stage3_daily_inputs.sql` creates
 2. Completes the realized seven-day forward log return only after the matching daily target candle has closed.
 3. Keeps samples chronological and avoids duplicate symbol/date rows.
 
-Apply the migration before expecting calibration samples to persist. The read-only endpoint `GET /api/stage3/calibration` reports sample count and, after at least 200 matured samples spanning at least 30 distinct dates, a chronological 70/30 lambda candidate. It reports the holdout MSE comparison and never promotes the candidate automatically. Review the result, then set `ARI_STAGE3_LAMBDA_FLOW` explicitly.
+The migration has been applied to the existing ARI-Short-Memory Supabase project and verified: the table exists with RLS enabled and no public policies. It currently contains zero rows; collection begins only after a valid liquidation-map provider is configured. The read-only endpoint `GET /api/stage3/calibration` reports sample count and, after at least 200 matured samples spanning at least 30 distinct dates, a chronological 70/30 lambda candidate. It reports the holdout MSE comparison and never promotes the candidate automatically. Review the result, then set `ARI_STAGE3_LAMBDA_FLOW` explicitly.
 
 The scanner does not deploy the migration or change Supabase schema automatically.
 
@@ -104,4 +104,5 @@ The scanner does not deploy the migration or change Supabase schema automaticall
 - No order execution.
 - No TP/SL decision in Stage 3.
 - GBM assumes constant drift and volatility over the selected horizon; output is a model distribution, not a guaranteed price forecast.
-- Unit tests are added but have not been executed in this implementation step.
+- GitHub Actions run #125 completed successfully: 90 unit tests passed. The tests include GT formulas, scenario probabilities, closed-candle ordering/gap validation, data adapters, symbol-aware calibration, and sample persistence.
+- Stage 3 has not been merged or deployed to production.
