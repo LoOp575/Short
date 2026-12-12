@@ -248,6 +248,7 @@ def _record_event(
         },
     )
     completed = 0
+    missing = 0
     for row in pending if isinstance(pending, list) else []:
         target_dt = datetime.fromisoformat(str(row["target_at"]).replace("Z", "+00:00"))
         target_ms = int(target_dt.timestamp() * 1000)
@@ -259,6 +260,19 @@ def _record_event(
             now_ms=observed_at_ms,
         )
         if outcome is None:
+            if observed_at_ms > target_ms + 15 * 60_000:
+                _request(
+                    "PATCH",
+                    "ari_event_outcomes",
+                    params={"id": f"eq.{row['id']}", "status": "eq.PENDING"},
+                    payload={
+                        "status": "MISSING",
+                        "observed_at": _utc_iso(observed_at_ms),
+                        "source": "BINANCE_SPOT_CLOSED_5M_CANDLES",
+                        "details": {"reason": "No suitable closed 5m candle was available within the 15-minute grace window."},
+                    },
+                )
+                missing += 1
             continue
         _request(
             "PATCH",
@@ -274,6 +288,7 @@ def _record_event(
         "snapshot_key": snapshot_key,
         "outcomes_initialized": len(HORIZONS_MINUTES),
         "outcomes_completed_this_scan": completed,
+        "outcomes_marked_missing_this_scan": missing,
     }
 
 
