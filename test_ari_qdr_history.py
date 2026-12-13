@@ -1,7 +1,9 @@
 import unittest
+from unittest.mock import patch
 
 from ari_qdr_history import build_qdr_history
 from ari_stage2_engine import Stage2DataError, analyze_stage2
+from market_scanner import fetch_qdr_indicator_history
 
 DAY_MS = 86_400_000
 
@@ -56,6 +58,23 @@ class QDRHistoryTests(unittest.TestCase):
         candles = make_daily_candles(178)
         with self.assertRaisesRegex(Stage2DataError, "requires 179"):
             build_qdr_history(candles, now_ms=candles[-1]["close_time"] + 1)
+
+    def test_standalone_indicator_requests_180_raw_klines_for_179_closed_candles(self):
+        candles = make_daily_candles()
+        with patch("market_scanner._fetch_candles", return_value=candles) as fetch:
+            result = fetch_qdr_indicator_history(
+                "BTCUSDT",
+                now_ms=candles[-1]["close_time"] + 1,
+            )
+
+        fetch.assert_called_once_with("BTCUSDT", "1d", 180, DAY_MS)
+        self.assertEqual(result["status"], "READY")
+        self.assertEqual(result["points_count"], 90)
+        self.assertEqual(result["symbol"], "BTCUSDT")
+
+    def test_standalone_indicator_rejects_invalid_symbol(self):
+        with self.assertRaisesRegex(Exception, "USDT perpetual"):
+            fetch_qdr_indicator_history("../BTC")
 
     def test_rejects_irregular_daily_spacing(self):
         candles = make_daily_candles()
