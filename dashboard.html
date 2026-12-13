@@ -16,14 +16,11 @@ button,select,input{font:inherit}button{cursor:pointer}.shell{max-width:1480px;m
 .stage1-timeframe{display:flex;align-items:center;gap:7px;color:var(--muted);font-size:11px}
 .stage1-timeframe select{padding:6px 8px;font-size:11px}
 .tradingview-frame{display:block;width:100%;height:420px;border:0;border-radius:8px;background:#0b121a}
-.cdsi-shell{margin-top:12px;padding:11px;background:#0e1721;border:1px solid var(--line);border-radius:9px}
-.cdsi-head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
-.cdsi-head strong{font-size:12px}
-.cdsi-svg{display:block;width:100%;height:auto;margin-top:8px}
-.cdsi-note{margin:7px 0 0;color:var(--muted);font-size:11px;line-height:1.5}
-.cdsi-legend{display:flex;gap:14px;flex-wrap:wrap;margin-top:7px;color:var(--muted);font-size:10px}
-.cdsi-legend span{display:inline-flex;align-items:center;gap:5px}
-.cdsi-dot{width:8px;height:3px;border-radius:3px;display:inline-block}
+.qdr-shell{margin-top:12px;padding:11px;background:#0e1721;border:1px solid var(--line);border-radius:9px}
+.qdr-head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.qdr-head strong{font-size:12px}
+.qdr-svg{display:block;width:100%;height:auto;margin-top:8px}
+.qdr-note{margin:7px 0 0;color:var(--muted);font-size:11px;line-height:1.5}
 @media(max-width:540px){.stage1-market-panel{padding:8px}.tradingview-frame{height:340px}}
 
 </style>
@@ -157,7 +154,7 @@ function renderStage3(root,row){
 function renderStage1MarketChart(root,row){
  const panel=document.createElement("section");panel.className="stage1-market-panel";
  const head=document.createElement("div");head.className="stage1-panel-head";
- const title=document.createElement("h3");title.textContent="1. Chart Harga · TradingView";
+ const title=document.createElement("h3");title.textContent="Chart Harga · TradingView";
  const controls=document.createElement("label");controls.className="stage1-timeframe";controls.textContent="Timeframe ";
  const select=document.createElement("select");select.setAttribute("aria-label","TradingView chart timeframe");
  [["15","15 menit"],["60","1 jam"],["240","4 jam"],["D","1 hari"]].forEach(([value,label])=>{const option=document.createElement("option");option.value=value;option.textContent=label;if(value==="15")option.selected=true;select.append(option)});
@@ -175,31 +172,45 @@ function renderStage1MarketChart(root,row){
   frame.src="https://s.tradingview.com/widgetembed/?"+params.toString();
  };
  select.addEventListener("change",setChart);setChart();panel.append(frame);
- if(!validSymbol){const warning=document.createElement("p");warning.className="cdsi-note";warning.textContent="Simbol tidak valid untuk embed TradingView.";panel.append(warning)}
- const cdsi=document.createElement("div");cdsi.className="cdsi-shell";
- const cdsiHead=document.createElement("div");cdsiHead.className="cdsi-head";
- const cdsiTitle=document.createElement("strong");cdsiTitle.textContent="CYT Demand Strength Index (CDSI)";
- const state=document.createElement("span");state.className="status warn";state.textContent="MENUNGGU ENGINE";
- cdsiHead.append(cdsiTitle,state);cdsi.append(cdsiHead);
- const svg=svgElement("svg",{viewBox:"0 0 900 190",class:"cdsi-svg",role:"img","aria-label":"Panel oscillator CDSI skala nol sampai seratus, menunggu seri data terverifikasi"});
- const left=48,right=882,top=12,bottom=160;
- const zones=[{low:80,high:100,color:"#16a36a",label:"STRONG"},{low:60,high:80,color:"#2378a8",label:"POSITIVE"},{low:40,high:60,color:"#64748b",label:"NEUTRAL"},{low:20,high:40,color:"#b7791f",label:"WEAK"},{low:0,high:20,color:"#a83d4b",label:"RISK"}];
- zones.forEach(zone=>{const y=bottom-(zone.high/100)*(bottom-top),h=((zone.high-zone.low)/100)*(bottom-top);svg.append(svgElement("rect",{x:left,y,width:right-left,height:h,fill:zone.color,"fill-opacity":0.09}));const label=svgElement("text",{x:right-5,y:y+h/2+3,"text-anchor":"end",fill:zone.color,"fill-opacity":0.8,"font-size":9});label.textContent=zone.label;svg.append(label)});
- [0,20,40,60,80,100].forEach(value=>{
-  const y=bottom-(value/100)*(bottom-top);
-  svg.append(svgElement("line",{x1:left,y1:y,x2:right,y2:y,stroke:"#314152","stroke-width":1,"stroke-dasharray":value===0||value===100?"0":"4 5"}));
-  const label=svgElement("text",{x:left-9,y:y+4,"text-anchor":"end",fill:"#91a0af","font-size":11});label.textContent=String(value);svg.append(label);
- });
- const mid=svgElement("text",{x:(left+right)/2,y:89,"text-anchor":"middle",fill:"#91a0af","font-size":13});
- mid.textContent="CDSI belum dihitung · menunggu formula komposit dan histori harian tervalidasi";svg.append(mid);
- cdsi.append(svg);
- const legend=document.createElement("div");legend.className="cdsi-legend";
- [["#42b8ff","CDSI Line"],["#b38aff","EMA Signal"]].forEach(([color,label])=>{const item=document.createElement("span"),dot=document.createElement("i");dot.className="cdsi-dot";dot.style.background=color;item.append(dot,document.createTextNode(label));legend.append(item)});
- cdsi.append(legend);
- const note=document.createElement("p");note.className="cdsi-note";note.textContent="Panel 0–100 ini disiapkan untuk satu garis komposit CYT dan EMA signal. Belum ada garis atau skor yang ditampilkan karena formula agregasi, normalisasi, bobot, dan seri historis CDSI belum dikunci serta diuji. Data scanner Stage 1 tetap dihitung oleh mesin Binance Futures, bukan oleh embed TradingView.";
- cdsi.append(note);panel.append(cdsi);root.append(panel);
-}
+ if(!validSymbol){const warning=document.createElement("p");warning.className="qdr-note";warning.textContent="Simbol tidak valid untuk embed TradingView.";panel.append(warning)}
 
+ const qdr=row.stage2?.qdr_history||{};
+ const points=Array.isArray(qdr.points)?qdr.points.filter(point=>Number.isFinite(Number(point.time_ms))&&Number.isFinite(Number(point.value))):[];
+ const qdrPanel=document.createElement("div");qdrPanel.className="qdr-shell";
+ const qdrHead=document.createElement("div");qdrHead.className="qdr-head";
+ const qdrTitle=document.createElement("strong");qdrTitle.textContent="CYT QDR · Quality of Demand";
+ const state=document.createElement("span");state.className="status "+(qdr.status==="READY"&&points.length?"good":"warn");
+ state.textContent=qdr.status==="READY"&&points.length?"QDR "+Number(qdr.latest).toFixed(2)+" / 100":"MENUNGGU HISTORI QDR";
+ qdrHead.append(qdrTitle,state);qdrPanel.append(qdrHead);
+
+ const svg=svgElement("svg",{viewBox:"0 0 900 205",class:"qdr-svg",role:"img","aria-label":"Garis historis QDR CYT skala nol sampai seratus"});
+ const left=52,right=882,top=14,bottom=160;
+ const x=index=>left+(right-left)*(points.length<=1?0:index/(points.length-1));
+ const y=value=>bottom-(Math.max(0,Math.min(100,Number(value)))/100)*(bottom-top);
+ [0,20,40,60,80,100].forEach(value=>{
+  const yy=y(value);
+  svg.append(svgElement("line",{x1:left,y1:yy,x2:right,y2:yy,stroke:"#314152","stroke-width":1,"stroke-dasharray":value===0||value===100?"0":"4 5"}));
+  const label=svgElement("text",{x:left-10,y:yy+4,"text-anchor":"end",fill:"#91a0af","font-size":11});label.textContent=String(value);svg.append(label);
+ });
+ if(qdr.status==="READY"&&points.length){
+  const line=svgElement("polyline",{points:points.map((point,index)=>x(index)+","+y(point.value)).join(" "),fill:"none",stroke:"#42b8ff","stroke-width":2.8,"stroke-linecap":"round","stroke-linejoin":"round"});
+  svg.append(line);
+  const last=points[points.length-1];
+  svg.append(svgElement("circle",{cx:x(points.length-1),cy:y(last.value),r:4,fill:"#42b8ff",stroke:"#d8f2ff","stroke-width":1}));
+  const firstDate=new Date(points[0].time_ms).toLocaleDateString("id-ID",{day:"2-digit",month:"short"});
+  const lastDate=new Date(last.time_ms).toLocaleDateString("id-ID",{day:"2-digit",month:"short"});
+  const from=svgElement("text",{x:left,y:190,fill:"#91a0af","font-size":10});from.textContent=firstDate;svg.append(from);
+  const to=svgElement("text",{x:right,y:190,"text-anchor":"end",fill:"#91a0af","font-size":10});to.textContent=lastDate;svg.append(to);
+ }else{
+  const message=svgElement("text",{x:(left+right)/2,y:88,"text-anchor":"middle",fill:"#91a0af","font-size":12});
+  message.textContent=qdr.reason||"Garis QDR muncul setelah Stage 1 sideways dan 179 candle harian tertutup tersedia.";
+  svg.append(message);
+ }
+ qdrPanel.append(svg);
+ const note=document.createElement("p");note.className="qdr-note";
+ note.textContent="Satu rumus saja: QDR asli CYT Screening V2, skala 0–100. Setiap titik memakai rolling 90 candle harian tertutup; 90 titik historis membutuhkan 179 candle. Tidak ada gabungan skor, bobot baru, zona sinyal, atau EMA.";
+ qdrPanel.append(note);panel.append(qdrPanel);root.append(panel);
+}
 function selectRow(row){
  $("selectedHint").textContent=row.symbol+" · "+row.state+" · Stage 1: "+(row.stage1_timeframe||"15m")+" · "+(row.stage1_candles_15m??row.candles_15m??0)+" Stage 1 closed 15m candles · follow-up 5m: "+(row.candles_5m??0);
  $("detailJson").textContent=JSON.stringify(row,null,2);
