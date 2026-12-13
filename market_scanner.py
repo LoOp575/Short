@@ -215,6 +215,36 @@ def _fetch_candles(symbol: str, interval: str, limit: int, interval_ms: int) -> 
     return parse_binance_klines(raw, interval_ms)
 
 
+def fetch_qdr_indicator_history(symbol: str, *, now_ms: int | None = None) -> dict[str, Any]:
+    """Fetch closed daily Futures candles and build a standalone QDR line."""
+    normalized = str(symbol or "").strip().upper()
+    if not normalized.endswith("USDT") or not normalized[:-4].isalnum() or not (3 <= len(normalized) <= 34):
+        raise MarketDataError("Symbol must be a Binance USD-M USDT perpetual, for example BTCUSDT.")
+
+    current_ms = int(now_ms if now_ms is not None else time.time() * 1000)
+    # Binance's kline limit counts the currently open candle. parse_binance_klines
+    # removes that candle, so request 180 to retain 179 fully closed daily candles.
+    candles = _fetch_candles(normalized, "1d", 180, 86_400_000)
+    try:
+        history = build_qdr_history(
+            candles,
+            points=90,
+            symbol=normalized,
+            now_ms=current_ms,
+        )
+    except Stage2DataError as exc:
+        return {
+            "status": "INSUFFICIENT_HISTORY",
+            "formula": "CYT_SCREENING_V2_QDR",
+            "symbol": normalized,
+            "required_closed_daily_candles": 179,
+            "available_closed_daily_candles": len(candles),
+            "reason": str(exc),
+            "points": [],
+        }
+    return {"symbol": normalized, **history}
+
+
 def _scan_one(ticker: dict[str, Any]) -> dict[str, Any]:
     symbol = ticker["symbol"]
     try:
@@ -277,7 +307,7 @@ def _scan_one(ticker: dict[str, Any]) -> dict[str, Any]:
         }
         if stage.get("state") == "SIDEWAYS_CONFIRMED":
             try:
-                candles_1d = _fetch_candles(symbol, "1d", 179, 86_400_000)
+                candles_1d = _fetch_candles(symbol, "1d", 180, 86_400_000)
                 result["candles_1d"] = len(candles_1d)
                 stage2_now_ms = int(time.time() * 1000)
                 result["stage2"] = analyze_stage2(
