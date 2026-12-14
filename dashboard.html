@@ -8,6 +8,57 @@
 *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 12% -20%,#19314a 0,transparent 42%),var(--bg);color:var(--text);font:14px/1.5 Inter,system-ui,-apple-system,Segoe UI,sans-serif}
 button,select,input{font:inherit}button{cursor:pointer}.shell{max-width:1480px;margin:auto;padding:24px}.top{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:3px 0 20px;border-bottom:1px solid var(--line)}.brand{display:flex;align-items:center;gap:12px}.mark{width:40px;height:40px;display:grid;place-items:center;border-radius:12px;background:linear-gradient(140deg,#54e0ad,#5793ff);color:#07130f;font-weight:900;font-size:19px}.brand h1{font-size:16px;letter-spacing:.13em;margin:0}.brand small{color:var(--muted)}.pills{display:flex;gap:8px;align-items:center}.pill,.tag{border:1px solid var(--line);border-radius:99px;padding:6px 10px;color:var(--muted);font-size:11px;white-space:nowrap}.dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--yellow);margin-right:7px}.hero{display:flex;justify-content:space-between;align-items:end;gap:15px;margin:25px 0 17px}.eyebrow{color:var(--green);font-weight:750;font-size:10px;letter-spacing:.17em}.hero h2{font-size:28px;line-height:1.2;margin:6px 0}.hero p{margin:0;color:var(--muted)}.controls{display:flex;align-items:center;gap:9px;flex-wrap:wrap}.btn{border:1px solid var(--line);background:#192534;color:var(--text);border-radius:9px;padding:10px 14px;font-weight:700}.btn.primary{background:var(--green);color:#07150f;border-color:var(--green)}.btn:disabled{opacity:.55;cursor:wait}select,input{background:#0d141d;border:1px solid var(--line);border-radius:8px;color:var(--text);padding:9px 11px}.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:11px}.card{background:linear-gradient(155deg,#131d28,#0f151e);border:1px solid var(--line);border-radius:13px;padding:15px;min-width:0}.stat-label{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.1em}.stat-value{font-size:25px;font-weight:780;margin:6px 0 1px;font-variant-numeric:tabular-nums}.stat-note{font-size:10px;color:var(--muted)}.toolbar{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:18px 0 10px;flex-wrap:wrap}.toolbar h3{font-size:14px;margin:0}.filters{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.switch{display:flex;align-items:center;gap:7px;color:var(--muted);font-size:11px}.switch input{accent-color:var(--green)}.table-wrap{overflow:auto;border:1px solid var(--line);border-radius:12px;background:#0e151e}table{width:100%;border-collapse:collapse;min-width:920px}th{text-align:right;color:#8796a6;font-size:10px;letter-spacing:.08em;text-transform:uppercase;padding:12px 13px;border-bottom:1px solid var(--line);white-space:nowrap}td{text-align:right;padding:13px;border-bottom:1px solid #1d2935;font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap}th:first-child,td:first-child{text-align:left}tr:last-child td{border-bottom:0}tbody tr{cursor:pointer}tbody tr:hover{background:#172332}.symbol{font-weight:760;color:#e9f1f8}.sub{display:block;color:var(--muted);font-size:10px;font-weight:400}.positive{color:var(--green)}.negative{color:var(--red)}.status{font-size:10px;font-weight:800;letter-spacing:.05em;padding:4px 7px;border-radius:6px;background:#1b2936;color:var(--muted)}.status.good{color:var(--green);background:#123027}.status.warn{color:var(--yellow);background:#302718}.status.bad{color:var(--red);background:#321c23}.muted{color:var(--muted)}.empty{padding:35px;text-align:center;color:var(--muted)}.bottom{display:grid;grid-template-columns:1.2fr .8fr;gap:12px;margin-top:13px}.review-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:12px 0}.review-item{background:#0b121a;border:1px solid var(--line);border-radius:9px;padding:11px;min-width:0}.review-item b{display:block;font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.07em;margin-bottom:4px}.review-item strong{font-size:17px}.review-copy{color:#c5d1dc;font-size:12px;margin:7px 0}.review-list{margin:7px 0;padding-left:18px;color:#c5d1dc;font-size:12px}.review-list li{margin:5px 0}.review-actions{display:flex;gap:6px;align-items:center}.review-btn{border:1px solid #36516b;background:#172a3c;color:#a9d0ff;border-radius:7px;padding:6px 9px;font-size:10px;font-weight:800}.review-btn:hover{background:#203b53}.detail pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:380px;overflow:auto;color:#bac8d7;background:#090f16;padding:12px;border:1px solid var(--line);border-radius:9px;font:11px/1.55 ui-monospace,monospace}.detail h3,.method h3{font-size:13px;margin:0 0 9px}.method p{color:var(--muted);font-size:11px;margin:6px 0}.footer{text-align:center;color:#687889;font-size:10px;margin:18px 0 4px}.error{display:none;margin-top:12px;padding:11px 13px;border:1px solid #65333b;background:#26161b;color:#ffadb4;border-radius:9px;font-size:12px}.timestamp{color:var(--muted);font-size:10px}
 .forecast-panel{margin:10px 0 14px;padding:12px;background:#0b121a;border:1px solid var(--line);border-radius:10px;overflow:hidden}.forecast-chart{display:block;width:100%;height:auto;min-height:230px}.forecast-legend{display:flex;gap:14px;flex-wrap:wrap;margin:8px 0;color:var(--muted);font-size:11px}.forecast-legend span{display:inline-flex;align-items:center;gap:6px}.forecast-swatch{width:9px;height:9px;border-radius:50%;display:inline-block}.forecast-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}.forecast-stat{border:1px solid var(--line);border-radius:8px;padding:9px;background:#101923}.forecast-stat b{display:block;font-size:10px;color:var(--muted);margin-bottom:3px}.forecast-stat strong{font-size:18px}.forecast-note{font-size:11px;color:var(--muted);margin:8px 0 0}.forecast-pump{color:#48d6a0}.forecast-side{color:#eab308}.forecast-dump{color:#ff737d}@media(max-width:540px){.forecast-grid{grid-template-columns:1fr}.forecast-panel{padding:8px}}@media(max-width:900px){.stats{grid-template-columns:repeat(3,1fr)}.bottom{grid-template-columns:1fr}.shell{padding:16px}.hero{align-items:start;flex-direction:column}}@media(max-width:540px){.stats{grid-template-columns:repeat(2,1fr);gap:8px}.stat-value{font-size:21px}.top{align-items:flex-start}.pills{flex-direction:column;align-items:flex-end}.hero h2{font-size:24px}.controls{width:100%}.controls .btn{flex:1}.controls select{flex:1}}
+
+/* Stage 1 TradingView + CDSI review */
+.stage1-market-panel{margin:12px 0;padding:12px;background:#0b121a;border:1px solid var(--line);border-radius:11px;overflow:hidden}
+.stage1-panel-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.stage1-panel-head h3{font-size:13px;margin:0}
+.stage1-timeframe{display:flex;align-items:center;gap:7px;color:var(--muted);font-size:11px}
+.stage1-timeframe select{padding:6px 8px;font-size:11px}
+.tradingview-frame{display:block;width:100%;height:420px;border:0;border-radius:8px;background:#0b121a}
+.qdr-shell{margin-top:12px;padding:11px;background:#0e1721;border:1px solid var(--line);border-radius:9px}
+.qdr-head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.qdr-head strong{font-size:12px}
+.qdr-svg{display:block;width:100%;height:auto;margin-top:8px}
+.qdr-note{margin:7px 0 0;color:var(--muted);font-size:11px;line-height:1.5}
+@media(max-width:540px){.stage1-market-panel{padding:8px}.tradingview-frame{height:340px}}
+
+
+/* ARI Short focused Stage 1 workspace redesign */
+.market-workspace{margin:22px 0 16px}
+.workspace-heading{display:flex;justify-content:space-between;align-items:end;gap:12px;margin-bottom:12px}
+.workspace-heading h2{font-size:22px;line-height:1.2;margin:5px 0}
+.workspace-heading p{margin:0;color:var(--muted);font-size:12px}
+.market-workspace .stage1-market-panel{margin:0;padding:16px;background:linear-gradient(160deg,#111d29,#0b121a);border-color:#2b3b4c;border-radius:14px}
+.market-workspace .tradingview-frame{height:520px}
+.market-workspace .qdr-shell{margin-top:14px;padding:15px;background:#0a121b;border-color:#2b3b4c}
+.market-workspace .qdr-head strong{font-size:14px}
+.market-workspace .qdr-svg{min-height:190px}
+.market-workspace .qdr-note{max-width:900px}
+.stats{grid-template-columns:repeat(4,minmax(0,1fr));margin:14px 0}
+.stats .card:nth-child(4),.stats .card:nth-child(n+6){display:none}
+.toolbar{margin-top:24px}
+.bottom{grid-template-columns:1fr}
+.bottom .method{display:none}
+.bottom .detail{background:transparent;border:0;padding:0}
+.bottom .detail>h3{font-size:16px}
+@media(max-width:900px){
+ .market-workspace .tradingview-frame{height:430px}
+ .workspace-heading{align-items:flex-start;flex-direction:column}
+}
+@media(max-width:540px){
+ .market-workspace{margin:16px 0}
+ .market-workspace .stage1-market-panel{padding:9px}
+ .market-workspace .tradingview-frame{height:360px}
+ .market-workspace .qdr-shell{padding:10px}
+ .workspace-heading h2{font-size:19px}
+ .stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+}
+
+/* Keep the scanner table focused on Stage 1 evidence */
+#rows td:nth-child(3),#rows td:nth-child(6),#rows td:nth-child(7),#rows td:nth-child(8),#rows td:nth-child(9),#rows td:nth-child(10),
+.table-wrap th:nth-child(3),.table-wrap th:nth-child(6),.table-wrap th:nth-child(7),.table-wrap th:nth-child(8),.table-wrap th:nth-child(9),.table-wrap th:nth-child(10){display:none}
+.table-wrap table{min-width:640px}
 </style>
 </head>
 <body>
@@ -17,10 +68,17 @@ button,select,input{font:inherit}button{cursor:pointer}.shell{max-width:1480px;m
  <div class="pills"><span class="pill"><i class="dot" id="apiDot"></i><span id="apiState">CONNECTING</span></span><span class="pill">BINANCE USD-M FUTURES · PUBLIC DATA</span></div>
 </header>
 <section class="hero">
- <div><div class="eyebrow">LIVE MARKET RADAR</div><h2>Automatic Market Scanner</h2><p>Scan all trading USDT perpetual contracts automatically. No candidate cap. No trade execution.</p></div>
+ <div><div class="eyebrow">LIVE MARKET RADAR</div><h2>Market Scanner</h2><p>Chart utama, indikator QDR CYT, dan pemindaian seluruh USDT perpetual.</p></div>
  <div class="controls"><button class="btn primary" id="scanBtn">↻ Scan all Futures</button></div>
 </section>
-<section class="stats">
+<section class="market-workspace" aria-label="Chart utama dan indikator QDR">
+ <div class="workspace-heading">
+  <div><div class="eyebrow">MARKET ANALYSIS</div><h2>Chart &amp; indikator</h2><p id="workspaceHint">Pilih koin dari scanner untuk mengganti chart dan QDR.</p></div>
+  <span class="pill">BINANCE USD-M FUTURES</span>
+ </div>
+ <div id="marketWorkspace"></div>
+</section>
+<section class="stats" id="stats">
  <div class="card"><div class="stat-label">Pairs scanned</div><div class="stat-value" id="scanned">—</div><div class="stat-note">All trading Binance USDT perpetuals</div></div>
  <div class="card"><div class="stat-label">Rebound candidates</div><div class="stat-value" id="rebound">—</div><div class="stat-note">At least +3% from rolling 24h low</div></div>
  <div class="card"><div class="stat-label">Sideways confirmed</div><div class="stat-value" id="sideways">—</div><div class="stat-note">15m structure confirmation</div></div>
@@ -34,7 +92,7 @@ button,select,input{font:inherit}button{cursor:pointer}.shell{max-width:1480px;m
 </section>
 <div class="error" id="error"></div>
 <section class="toolbar">
- <h3>Market opportunities <span class="tag" id="rowCount">0 PAIRS</span></h3>
+ <h3>Hasil Scanner Stage 1 <span class="tag" id="rowCount">0 PAIRS</span></h3>
  <div class="filters"><input id="search" placeholder="Search symbol…" aria-label="Search symbol"><select id="filter"><option value="ALL">All states</option><option value="REBOUND">Rebound ≥3%</option><option value="SIDEWAYS">Sideways</option><option value="STAGE2_PASS">Stage 2 PASS</option><option value="GATEFLOW">GateFlow</option><option value="MONITOR">Post-sideways monitor</option><option value="ERROR">Scan errors</option></select><label class="switch"><input type="checkbox" id="auto" checked> Auto refresh · 60s</label></div>
 </section>
 <div class="table-wrap"><table><thead><tr><th>Asset / pair</th><th>24h change</th><th>24h quote volume</th><th>Rebound from low</th><th>Sideways 15m</th><th>Stage 2 · Daily</th><th>Anomaly 5m</th><th>Behavior interpretation</th><th>Post-sideways monitor</th><th>GateFlow 15m</th><th>Scanner state</th><th>Review</th></tr></thead><tbody id="rows"><tr><td colspan="12" class="empty">Connecting to Binance market scanner…</td></tr></tbody></table></div>
@@ -135,7 +193,90 @@ function renderStage3(root,row){
   const note=document.createElement("p");note.className="forecast-note";note.textContent=s3.reason||"Rumus GT siap, tetapi probabilitas belum dihitung karena input likuiditas dan parameter kalibrasi belum lengkap.";panel.append(note);
  }
 }
+
+function renderStage1MarketChart(root,row){
+ root.replaceChildren();
+ const panel=document.createElement("section");panel.className="stage1-market-panel";
+ const head=document.createElement("div");head.className="stage1-panel-head";
+ const title=document.createElement("h3");title.textContent=(row.symbol||"Market")+" · TradingView";
+ const controls=document.createElement("label");controls.className="stage1-timeframe";controls.textContent="Timeframe ";
+ const select=document.createElement("select");select.setAttribute("aria-label","TradingView chart timeframe");
+ [["15","15 menit"],["60","1 jam"],["240","4 jam"],["D","1 hari"]].forEach(([value,label])=>{const option=document.createElement("option");option.value=value;option.textContent=label;if(value==="15")option.selected=true;select.append(option)});
+ controls.append(select);head.append(title,controls);panel.append(head);
+ const frame=document.createElement("iframe");frame.className="tradingview-frame";frame.title="TradingView chart "+row.symbol;frame.loading="lazy";frame.referrerPolicy="origin";frame.allowFullscreen=true;
+ const safeSymbol=String(row.symbol||"").toUpperCase();
+ const validSymbol=/^[A-Z0-9]{3,30}USDT$/.test(safeSymbol);
+ const setChart=()=>{
+  if(!validSymbol){frame.removeAttribute("src");return}
+  const params=new URLSearchParams({
+   symbol:"BINANCE:"+safeSymbol+".P",interval:select.value,theme:"dark",style:"1",
+   timezone:"Etc/UTC",withdateranges:"1",hide_side_toolbar:"0",allow_symbol_change:"0",
+   saveimage:"0",toolbarbg:"0b121a",studies:"[]",hideideas:"1",locale:"en"
+  });
+  frame.src="https://s.tradingview.com/widgetembed/?"+params.toString();
+ };
+ select.addEventListener("change",setChart);setChart();panel.append(frame);
+ if(!validSymbol){const warning=document.createElement("p");warning.className="qdr-note";warning.textContent="Simbol tidak valid untuk embed TradingView.";panel.append(warning)}
+
+ const qdrPanel=document.createElement("div");qdrPanel.className="qdr-shell";
+ const renderQdr=(qdr)=>{
+  qdrPanel.replaceChildren();
+  const points=Array.isArray(qdr.points)?qdr.points.filter(point=>Number.isFinite(Number(point.time_ms))&&Number.isFinite(Number(point.value))):[];
+  const ready=qdr.status==="READY"&&points.length>0;
+  const qdrHead=document.createElement("div");qdrHead.className="qdr-head";
+  const qdrTitle=document.createElement("strong");qdrTitle.textContent="CYT QDR · Quality of Demand";
+  const state=document.createElement("span");state.className="status "+(ready?"good":"warn");
+  state.textContent=ready?"QDR "+Number(qdr.latest).toFixed(2)+" / 100":(qdr.status==="LOADING"?"MEMUAT QDR":qdr.status==="INSUFFICIENT_HISTORY"?"HISTORI BELUM CUKUP":"QDR BELUM TERSEDIA");
+  qdrHead.append(qdrTitle,state);qdrPanel.append(qdrHead);
+  const svg=svgElement("svg",{viewBox:"0 0 900 205",class:"qdr-svg",role:"img","aria-label":"Garis historis QDR CYT skala nol sampai seratus"});
+  const left=52,right=882,top=14,bottom=160;
+  const x=index=>left+(right-left)*(points.length<=1?0:index/(points.length-1));
+  const y=value=>bottom-(Math.max(0,Math.min(100,Number(value)))/100)*(bottom-top);
+  [0,20,40,60,80,100].forEach(value=>{
+   const yy=y(value);
+   svg.append(svgElement("line",{x1:left,y1:yy,x2:right,y2:yy,stroke:"#314152","stroke-width":1,"stroke-dasharray":value===0||value===100?"0":"4 5"}));
+   const label=svgElement("text",{x:left-10,y:yy+4,"text-anchor":"end",fill:"#91a0af","font-size":11});label.textContent=String(value);svg.append(label);
+  });
+  if(ready){
+   svg.append(svgElement("polyline",{points:points.map((point,index)=>x(index)+","+y(point.value)).join(" "),fill:"none",stroke:"#42b8ff","stroke-width":2.8,"stroke-linecap":"round","stroke-linejoin":"round"}));
+   const last=points[points.length-1];
+   svg.append(svgElement("circle",{cx:x(points.length-1),cy:y(last.value),r:4,fill:"#42b8ff",stroke:"#d8f2ff","stroke-width":1}));
+   const firstDate=new Date(points[0].time_ms).toLocaleDateString("id-ID",{day:"2-digit",month:"short"});
+   const lastDate=new Date(last.time_ms).toLocaleDateString("id-ID",{day:"2-digit",month:"short"});
+   const from=svgElement("text",{x:left,y:190,fill:"#91a0af","font-size":10});from.textContent=firstDate;svg.append(from);
+   const to=svgElement("text",{x:right,y:190,"text-anchor":"end",fill:"#91a0af","font-size":10});to.textContent=lastDate;svg.append(to);
+  }else{
+   const message=svgElement("text",{x:(left+right)/2,y:88,"text-anchor":"middle",fill:"#91a0af","font-size":12});
+   message.textContent=qdr.reason||"Menunggu data QDR dari Binance Futures.";
+   svg.append(message);
+  }
+  qdrPanel.append(svg);
+  const note=document.createElement("p");note.className="qdr-note";
+  note.textContent="Satu rumus saja: QDR asli CYT Screening V2, skala 0–100. Setiap titik memakai rolling 90 candle harian tertutup; 90 titik membutuhkan 179 candle tertutup. Data indikator dimuat untuk koin yang sedang dibuka, terpisah dari gerbang Stage 1.";
+  qdrPanel.append(note);
+ };
+ const existingQdr=row.stage2?.qdr_history;
+ if(existingQdr?.status==="READY"&&Array.isArray(existingQdr.points)&&existingQdr.points.length){
+  renderQdr(existingQdr);
+ }else{
+  renderQdr({status:"LOADING",reason:"Mengambil 179 candle harian tertutup dari Binance Futures..."});
+  if(validSymbol){
+   fetch("/api/indicator/qdr?symbol="+encodeURIComponent(safeSymbol),{headers:{"Accept":"application/json"}})
+    .then(async response=>{
+     const data=await response.json().catch(()=>({}));
+     if(!response.ok)throw new Error(data.detail||("HTTP "+response.status));
+     return data;
+    })
+    .then(data=>renderQdr(data))
+    .catch(error=>renderQdr({status:"ERROR",reason:"Gagal mengambil histori QDR: "+error.message}));
+  }else{
+   renderQdr({status:"ERROR",reason:"Simbol Futures tidak valid."});
+  }
+ }
+ panel.append(qdrPanel);root.append(panel);
+}
 function selectRow(row){
+ $("workspaceHint").textContent=row.symbol+" · Chart harga dan QDR CYT";
  $("selectedHint").textContent=row.symbol+" · "+row.state+" · Stage 1: "+(row.stage1_timeframe||"15m")+" · "+(row.stage1_candles_15m??row.candles_15m??0)+" Stage 1 closed 15m candles · follow-up 5m: "+(row.candles_5m??0);
  $("detailJson").textContent=JSON.stringify(row,null,2);
  const root=$("reviewContent");root.replaceChildren();
@@ -143,6 +284,7 @@ function selectRow(row){
  const grid=document.createElement("div");grid.className="review-grid";
  grid.append(reviewCard("Harga terakhir",num(row.last_price,8)),reviewCard("Perubahan 24 jam",pct(row.change_24h_pct)),reviewCard("Volume quote 24 jam",money(row.quote_volume_24h)),reviewCard("Rebound dari low 24h",pct(reb.rebound_from_24h_low_pct)));
  root.append(grid);
+ renderStage1MarketChart($("marketWorkspace"),row);
  const heading=document.createElement("h3");heading.textContent="1. Mengapa koin ini masuk atau belum masuk kandidat";root.append(heading);
  if(row.state==="SCAN_ERROR")reviewLine(root,"Pemindaian gagal pada pasangan ini: "+(row.reason||"detail error tidak tersedia")+". Data belum cukup untuk memberi penilaian.");
  else if(row.state==="INSUFFICIENT_DATA")reviewLine(root,row.reason||"Riwayat candle tertutup belum cukup untuk evaluasi penuh 24 jam.");
@@ -166,6 +308,7 @@ function selectRow(row){
   "Range compression: "+fmt(metrics.range_compression_ratio,4)+" (maks "+fmt(side.thresholds?.range_compression_ratio_max,2)+") · "+(checks.range_compression_pass?"LULUS":"BELUM LULUS")
  ];
  if(side.metrics)reviewList(root,checksList);
+ return; // Stage 1 UI only; later-stage engines remain untouched.
  const s2=row.stage2||{},s2Scores=s2.scores||{},s2Features=s2.features||{},daily=s2.daily_close_confirmation||{};
   const s2Heading=document.createElement("h3");s2Heading.textContent="2. Tahap 2 · CYT Screening V2 · 90 candle harian";root.append(s2Heading);
   if(s2.ok){
@@ -231,6 +374,7 @@ async function runScan(){
 }
 function schedule(){if(timer)clearInterval(timer);timer=null;if($("auto").checked)timer=setInterval(runScan,60000)}
 $("scanBtn").addEventListener("click",runScan);$("search").addEventListener("input",renderRows);$("filter").addEventListener("change",renderRows);$("auto").addEventListener("change",schedule);
+renderStage1MarketChart($("marketWorkspace"),{symbol:"BTCUSDT"});
 runScan();schedule();
 </script>
 </body></html>

@@ -14,7 +14,7 @@ from fastapi.responses import HTMLResponse
 
 from ari_anomaly import analyze_anomalies
 from ari_gateflow import detect_gateflow
-from market_scanner import MarketDataError, scan_market
+from market_scanner import MarketDataError, scan_market, fetch_qdr_indicator_history
 from ari_lifecycle import build_event_lifecycle
 from ari_classifier import classify_behavior
 from ari_monitor import monitor_post_sideways
@@ -99,6 +99,15 @@ def market_scan() -> dict[str, Any]:
         return scan_market()
     except MarketDataError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+@app.get("/api/indicator/qdr")
+def qdr_indicator(symbol: str) -> dict[str, Any]:
+    """Return a standalone CYT QDR line for one selected Futures symbol."""
+    try:
+        return fetch_qdr_indicator_history(symbol)
+    except MarketDataError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
 
 @app.post("/api/rebound")
 def rebound(payload: dict[str, Any]) -> dict[str, Any]:

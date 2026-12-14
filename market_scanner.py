@@ -2,8 +2,7 @@
 
 Discovers every eligible USDT perpetual contract, then analyzes all pairs
 whose live 24h ticker shows at least a 3% rebound from its 24h low.
-Stage 1 uses closed native 15m candles; post-confirmation analysis may use 5m/15m data; Stage 2 uses
-90 closed native 1d candles after Stage 1 sideways confirmation.
+Stage 1 uses closed native 15m candles; post-confirmation analysis may use 5m/15m data; Stage 2 verdict uses 90 closed native 1d candles; the standalone QDR line builds 90 rolling points when 179 closed daily candles are available.
 """
 from __future__ import annotations
 
@@ -25,6 +24,7 @@ from ari_classifier import classify_behavior
 from ari_monitor import monitor_post_sideways
 from ari_memory import persist_scan_event
 from ari_stage2_engine import analyze_stage2, Stage2DataError
+from ari_qdr_history import build_qdr_history
 from ari_stage3_engine import analyze_gt_probability, Stage3DataError, liquidation_magnet, liquidity_pressure
 from ari_stage3_data import (
     Stage3AdapterError,
@@ -215,6 +215,36 @@ def _fetch_candles(symbol: str, interval: str, limit: int, interval_ms: int) -> 
     return parse_binance_klines(raw, interval_ms)
 
 
+def fetch_qdr_indicator_history(symbol: str, *, now_ms: int | None = None) -> dict[str, Any]:
+    """Fetch closed daily Futures candles and build a standalone QDR line."""
+    normalized = str(symbol or "").strip().upper()
+    if not normalized.endswith("USDT") or not normalized[:-4].isalnum() or not (3 <= len(normalized) <= 34):
+        raise MarketDataError("Symbol must be a Binance USD-M USDT perpetual, for example BTCUSDT.")
+
+    current_ms = int(now_ms if now_ms is not None else time.time() * 1000)
+    # Binance's kline limit counts the currently open candle. parse_binance_klines
+    # removes that candle, so request 180 to retain 179 fully closed daily candles.
+    candles = _fetch_candles(normalized, "1d", 180, 86_400_000)
+    try:
+        history = build_qdr_history(
+            candles,
+            points=90,
+            symbol=normalized,
+            now_ms=current_ms,
+        )
+    except Stage2DataError as exc:
+        return {
+            "status": "INSUFFICIENT_HISTORY",
+            "formula": "CYT_SCREENING_V2_QDR",
+            "symbol": normalized,
+            "required_closed_daily_candles": 179,
+            "available_closed_daily_candles": len(candles),
+            "reason": str(exc),
+            "points": [],
+        }
+    return {"symbol": normalized, **history}
+
+
 def _scan_one(ticker: dict[str, Any]) -> dict[str, Any]:
     symbol = ticker["symbol"]
     try:
@@ -277,13 +307,30 @@ def _scan_one(ticker: dict[str, Any]) -> dict[str, Any]:
         }
         if stage.get("state") == "SIDEWAYS_CONFIRMED":
             try:
-                candles_1d = _fetch_candles(symbol, "1d", 100, 86_400_000)
+                candles_1d = _fetch_candles(symbol, "1d", 180, 86_400_000)
                 result["candles_1d"] = len(candles_1d)
+                stage2_now_ms = int(time.time() * 1000)
                 result["stage2"] = analyze_stage2(
                     candles_1d,
                     symbol=symbol,
-                    now_ms=int(time.time() * 1000),
+                    now_ms=stage2_now_ms,
                 )
+                try:
+                    result["stage2"]["qdr_history"] = build_qdr_history(
+                        candles_1d,
+                        points=90,
+                        symbol=symbol,
+                        now_ms=stage2_now_ms,
+                    )
+                except Stage2DataError as exc:
+                    result["stage2"]["qdr_history"] = {
+                        "status": "INSUFFICIENT_HISTORY",
+                        "formula": "CYT_SCREENING_V2_QDR",
+                        "required_closed_daily_candles": 179,
+                        "available_closed_daily_candles": len(candles_1d),
+                        "reason": str(exc),
+                        "points": [],
+                    }
                 if result["stage2"].get("forward_to_stage3") is True:
                     now_ms = int(time.time() * 1000)
                     stage3_candles = candles_1d[-90:]
