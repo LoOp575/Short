@@ -15,7 +15,7 @@ button,select,input{font:inherit}button{cursor:pointer}.shell{max-width:1480px;m
 .stage1-panel-head h3{font-size:13px;margin:0}
 .stage1-timeframe{display:flex;align-items:center;gap:7px;color:var(--muted);font-size:11px}
 .stage1-timeframe select{padding:6px 8px;font-size:11px}
-.tradingview-frame{display:block;width:100%;height:420px;border:0;border-radius:8px;background:#0b121a}
+.integrated-price-chart{width:100%;height:430px;background:#0b121a;border-bottom:1px solid #263746}.integrated-qdr{padding:10px 2px 0;background:#0b121a}.integrated-qdr-chart{width:100%;height:166px}.chart-empty{padding:50px 16px;text-align:center;color:#91a0af;font-size:12px}
 .qdr-shell{margin-top:12px;padding:11px;background:#0e1721;border:1px solid var(--line);border-radius:9px}
 .qdr-head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
 .qdr-head strong{font-size:12px}
@@ -30,10 +30,10 @@ button,select,input{font:inherit}button{cursor:pointer}.shell{max-width:1480px;m
 .workspace-heading h2{font-size:22px;line-height:1.2;margin:5px 0}
 .workspace-heading p{margin:0;color:var(--muted);font-size:12px}
 .market-workspace .stage1-market-panel{margin:0;padding:16px;background:linear-gradient(160deg,#111d29,#0b121a);border-color:#2b3b4c;border-radius:14px}
-.market-workspace .tradingview-frame{height:520px}
-.market-workspace .qdr-shell{margin-top:14px;padding:15px;background:#0a121b;border-color:#2b3b4c}
+.market-workspace .integrated-price-chart{height:480px}
+.market-workspace .qdr-shell{margin-top:0;padding:12px 15px 10px;background:#0a121b;border:0;border-top:1px solid #2b3b4c;border-radius:0}
 .market-workspace .qdr-head strong{font-size:14px}
-.market-workspace .qdr-svg{min-height:190px}
+.market-workspace .integrated-qdr-chart{height:160px}
 .market-workspace .qdr-note{max-width:900px}
 .stats{grid-template-columns:repeat(4,minmax(0,1fr));margin:14px 0}
 .stats .card:nth-child(4),.stats .card:nth-child(n+6){display:none}
@@ -43,13 +43,13 @@ button,select,input{font:inherit}button{cursor:pointer}.shell{max-width:1480px;m
 .bottom .detail{background:transparent;border:0;padding:0}
 .bottom .detail>h3{font-size:16px}
 @media(max-width:900px){
- .market-workspace .tradingview-frame{height:430px}
+ .market-workspace .integrated-price-chart{height:390px}
  .workspace-heading{align-items:flex-start;flex-direction:column}
 }
 @media(max-width:540px){
  .market-workspace{margin:16px 0}
  .market-workspace .stage1-market-panel{padding:9px}
- .market-workspace .tradingview-frame{height:360px}
+ .market-workspace .integrated-price-chart{height:320px}.market-workspace .integrated-qdr-chart{height:145px}
  .market-workspace .qdr-shell{padding:10px}
  .workspace-heading h2{font-size:19px}
  .stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
@@ -102,6 +102,7 @@ button,select,input{font:inherit}button{cursor:pointer}.shell{max-width:1480px;m
 </section>
 <footer class="footer">ARI-SAI v2 · Research scanner · Binance USD-M Futures public market data · Not financial advice · Trading disabled</footer>
 </main>
+<script src="https://unpkg.com/lightweight-charts@4.2.3/dist/lightweight-charts.standalone.production.js"></script>
 <script>
 const $=id=>document.getElementById(id);
 let latestRows=[], timer=null, scanning=false;
@@ -196,84 +197,66 @@ function renderStage3(root,row){
 
 function renderStage1MarketChart(root,row){
  root.replaceChildren();
+ const safeSymbol=String(row.symbol||"").toUpperCase(),validSymbol=/^[A-Z0-9]{3,30}USDT$/.test(safeSymbol);
  const panel=document.createElement("section");panel.className="stage1-market-panel";
  const head=document.createElement("div");head.className="stage1-panel-head";
- const title=document.createElement("h3");title.textContent=(row.symbol||"Market")+" · TradingView";
+ const title=document.createElement("h3");title.textContent=safeSymbol+" · MARKET STRUCTURE";
  const controls=document.createElement("label");controls.className="stage1-timeframe";controls.textContent="Timeframe ";
- const select=document.createElement("select");select.setAttribute("aria-label","TradingView chart timeframe");
- [["15","15 menit"],["60","1 jam"],["240","4 jam"],["D","1 hari"]].forEach(([value,label])=>{const option=document.createElement("option");option.value=value;option.textContent=label;if(value==="15")option.selected=true;select.append(option)});
+ const select=document.createElement("select");select.setAttribute("aria-label","Chart timeframe");
+ [["15m","15 menit"],["1h","1 jam"],["4h","4 jam"],["1d","1 hari"]].forEach(([value,label])=>{const option=document.createElement("option");option.value=value;option.textContent=label;if(value==="1d")option.selected=true;select.append(option)});
  controls.append(select);head.append(title,controls);panel.append(head);
- const frame=document.createElement("iframe");frame.className="tradingview-frame";frame.title="TradingView chart "+row.symbol;frame.loading="lazy";frame.referrerPolicy="origin";frame.allowFullscreen=true;
- const safeSymbol=String(row.symbol||"").toUpperCase();
- const validSymbol=/^[A-Z0-9]{3,30}USDT$/.test(safeSymbol);
- const setChart=()=>{
-  if(!validSymbol){frame.removeAttribute("src");return}
-  const params=new URLSearchParams({
-   symbol:"BINANCE:"+safeSymbol+".P",interval:select.value,theme:"dark",style:"1",
-   timezone:"Etc/UTC",withdateranges:"1",hide_side_toolbar:"0",allow_symbol_change:"0",
-   saveimage:"0",toolbarbg:"0b121a",studies:"[]",hideideas:"1",locale:"en"
-  });
-  frame.src="https://s.tradingview.com/widgetembed/?"+params.toString();
+ const priceWrap=document.createElement("div");priceWrap.className="integrated-price-chart";priceWrap.setAttribute("role","img");priceWrap.setAttribute("aria-label","Candlestick chart "+safeSymbol);
+ const qdrWrap=document.createElement("div");qdrWrap.className="integrated-qdr";
+ const qdrHead=document.createElement("div");qdrHead.className="qdr-head";
+ const qdrTitle=document.createElement("strong");qdrTitle.textContent="CYT QDR · QUALITY OF DEMAND";
+ const qdrState=document.createElement("span");qdrState.className="status warn";qdrState.textContent="MEMUAT QDR";
+ qdrHead.append(qdrTitle,qdrState);
+ const qdrChartWrap=document.createElement("div");qdrChartWrap.className="integrated-qdr-chart";
+ const note=document.createElement("p");note.className="qdr-note";note.textContent="QDR asli CYT Screening V2 · skala 0–100 · 90 titik rolling dari candle harian tertutup. Crosshair dan rentang waktu diselaraskan dengan chart harga.";
+ qdrWrap.append(qdrHead,qdrChartWrap,note);panel.append(priceWrap,qdrWrap);root.append(panel);
+ if(!validSymbol){qdrState.textContent="SIMBOL TIDAK VALID";return}
+ if(!window.LightweightCharts){qdrState.textContent="CHART LIBRARY TIDAK TERSEDIA";priceWrap.textContent="Library chart gagal dimuat. Muat ulang halaman.";return}
+ const common={layout:{background:{type:"solid",color:"#0b121a"},textColor:"#91a0af",fontFamily:"Inter,system-ui,sans-serif"},grid:{vertLines:{color:"#1b2936"},horzLines:{color:"#1b2936"}},rightPriceScale:{borderColor:"#2a3948"},timeScale:{borderColor:"#2a3948",timeVisible:true,secondsVisible:false},crosshair:{mode:0},handleScroll:{mouseWheel:true,pressedMouseMove:true,horzTouchDrag:true,vertTouchDrag:false},handleScale:{axisPressedMouseMove:true,mouseWheel:true,pinch:true}};
+ const priceChart=LightweightCharts.createChart(priceWrap,{...common,width:priceWrap.clientWidth,height:430,timeScale:{...common.timeScale,visible:false}});
+ const qdrChart=LightweightCharts.createChart(qdrChartWrap,{...common,width:qdrChartWrap.clientWidth,height:166,rightPriceScale:{borderColor:"#2a3948",scaleMargins:{top:.08,bottom:.08}},timeScale:{...common.timeScale,timeVisible:true}});
+ const candlesSeries=priceChart.addCandlestickSeries({upColor:"#48d6a0",downColor:"#ff737d",borderUpColor:"#48d6a0",borderDownColor:"#ff737d",wickUpColor:"#48d6a0",wickDownColor:"#ff737d",priceLineVisible:true});
+ const qdrSeries=qdrChart.addLineSeries({color:"#42b8ff",lineWidth:2,priceLineVisible:false,lastValueVisible:true,priceScaleId:"right",autoscaleInfoProvider:()=>({priceRange:{minValue:0,maxValue:100}})});
+ let syncing=false,qdrByDay=new Map(),candleByDay=new Map();
+ const syncRanges=(source,target)=>source.timeScale().subscribeVisibleTimeRangeChange(range=>{if(syncing||!range)return;syncing=true;try{target.timeScale().setVisibleRange(range)}catch(_e){}syncing=false});
+ syncRanges(priceChart,qdrChart);syncRanges(qdrChart,priceChart);
+ priceChart.subscribeCrosshairMove(param=>{
+  if(!param.time){qdrChart.clearCrosshairPosition();return}
+  const sec=typeof param.time==="number"?param.time:Math.floor(Date.UTC(param.time.year,param.time.month-1,param.time.day)/1000);
+  const point=qdrByDay.get(Math.floor(sec/86400)*86400);
+  if(point)qdrChart.setCrosshairPosition(point.value,point.time,qdrSeries);else qdrChart.clearCrosshairPosition();
+ });
+ qdrChart.subscribeCrosshairMove(param=>{
+  if(!param.time){priceChart.clearCrosshairPosition();return}
+  const sec=typeof param.time==="number"?param.time:Math.floor(Date.UTC(param.time.year,param.time.month-1,param.time.day)/1000);
+  const candle=candleByDay.get(Math.floor(sec/86400)*86400);
+  if(candle)priceChart.setCrosshairPosition(candle.close,candle.time,candlesSeries);else priceChart.clearCrosshairPosition();
+ });
+ const resize=()=>{if(priceWrap.clientWidth){priceChart.applyOptions({width:priceWrap.clientWidth});qdrChart.applyOptions({width:qdrChartWrap.clientWidth})}};
+ if("ResizeObserver" in window){const observer=new ResizeObserver(resize);observer.observe(priceWrap);observer.observe(qdrChartWrap)}
+ const loadChart=async()=>{
+  priceWrap.dataset.loading="true";qdrState.textContent="MEMUAT DATA";
+  try{
+   const response=await fetch("/api/market/candles?symbol="+encodeURIComponent(safeSymbol)+"&interval="+encodeURIComponent(select.value)+"&limit=300",{headers:{"Accept":"application/json"}});
+   const payload=await response.json().catch(()=>({}));if(!response.ok)throw new Error(payload.detail||("HTTP "+response.status));
+   const candles=(payload.candles||[]).filter(c=>Number.isFinite(Number(c.timestamp))&&["open","high","low","close"].every(k=>Number.isFinite(Number(c[k])))).map(c=>({time:Math.floor(Number(c.timestamp)/1000),open:Number(c.open),high:Number(c.high),low:Number(c.low),close:Number(c.close)}));
+   if(!candles.length)throw new Error("Histori candle kosong.");
+   candleByDay=new Map(candles.map(c=>[Math.floor(c.time/86400)*86400,c]));candlesSeries.setData(candles);priceChart.timeScale().fitContent();
+   let qdr=row.stage2?.qdr_history?.status==="READY"?row.stage2.qdr_history:null;
+   if(!qdr){const qr=await fetch("/api/indicator/qdr?symbol="+encodeURIComponent(safeSymbol),{headers:{"Accept":"application/json"}});const qdata=await qr.json().catch(()=>({}));if(!qr.ok)throw new Error(qdata.detail||("QDR HTTP "+qr.status));qdr=qdata}
+   const points=(qdr.points||[]).filter(p=>Number.isFinite(Number(p.time_ms))&&Number.isFinite(Number(p.value))).map(p=>({time:Math.floor(Number(p.time_ms)/1000),value:Math.max(0,Math.min(100,Number(p.value)))}));
+   if(qdr.status!=="READY"||!points.length)throw new Error(qdr.reason||"Histori QDR belum tersedia.");
+   qdrByDay=new Map(points.map(p=>[Math.floor(p.time/86400)*86400,p]));qdrSeries.setData(points);
+   qdrState.className="status good";qdrState.textContent="QDR "+Number(qdr.latest??points[points.length-1].value).toFixed(2)+" / 100";
+   const range=priceChart.timeScale().getVisibleRange();if(range){try{qdrChart.timeScale().setVisibleRange(range)}catch(_e){qdrChart.timeScale().fitContent()}}else qdrChart.timeScale().fitContent();
+   priceWrap.dataset.loading="false";
+  }catch(error){qdrState.className="status warn";qdrState.textContent="DATA TIDAK TERSEDIA";const message=document.createElement("p");message.className="chart-empty";message.textContent="Chart/QDR gagal dimuat: "+error.message;priceWrap.replaceChildren(message);qdrChart.remove()}
  };
- select.addEventListener("change",setChart);setChart();panel.append(frame);
- if(!validSymbol){const warning=document.createElement("p");warning.className="qdr-note";warning.textContent="Simbol tidak valid untuk embed TradingView.";panel.append(warning)}
-
- const qdrPanel=document.createElement("div");qdrPanel.className="qdr-shell";
- const renderQdr=(qdr)=>{
-  qdrPanel.replaceChildren();
-  const points=Array.isArray(qdr.points)?qdr.points.filter(point=>Number.isFinite(Number(point.time_ms))&&Number.isFinite(Number(point.value))):[];
-  const ready=qdr.status==="READY"&&points.length>0;
-  const qdrHead=document.createElement("div");qdrHead.className="qdr-head";
-  const qdrTitle=document.createElement("strong");qdrTitle.textContent="CYT QDR · Quality of Demand";
-  const state=document.createElement("span");state.className="status "+(ready?"good":"warn");
-  state.textContent=ready?"QDR "+Number(qdr.latest).toFixed(2)+" / 100":(qdr.status==="LOADING"?"MEMUAT QDR":qdr.status==="INSUFFICIENT_HISTORY"?"HISTORI BELUM CUKUP":"QDR BELUM TERSEDIA");
-  qdrHead.append(qdrTitle,state);qdrPanel.append(qdrHead);
-  const svg=svgElement("svg",{viewBox:"0 0 900 205",class:"qdr-svg",role:"img","aria-label":"Garis historis QDR CYT skala nol sampai seratus"});
-  const left=52,right=882,top=14,bottom=160;
-  const x=index=>left+(right-left)*(points.length<=1?0:index/(points.length-1));
-  const y=value=>bottom-(Math.max(0,Math.min(100,Number(value)))/100)*(bottom-top);
-  [0,20,40,60,80,100].forEach(value=>{
-   const yy=y(value);
-   svg.append(svgElement("line",{x1:left,y1:yy,x2:right,y2:yy,stroke:"#314152","stroke-width":1,"stroke-dasharray":value===0||value===100?"0":"4 5"}));
-   const label=svgElement("text",{x:left-10,y:yy+4,"text-anchor":"end",fill:"#91a0af","font-size":11});label.textContent=String(value);svg.append(label);
-  });
-  if(ready){
-   svg.append(svgElement("polyline",{points:points.map((point,index)=>x(index)+","+y(point.value)).join(" "),fill:"none",stroke:"#42b8ff","stroke-width":2.8,"stroke-linecap":"round","stroke-linejoin":"round"}));
-   const last=points[points.length-1];
-   svg.append(svgElement("circle",{cx:x(points.length-1),cy:y(last.value),r:4,fill:"#42b8ff",stroke:"#d8f2ff","stroke-width":1}));
-   const firstDate=new Date(points[0].time_ms).toLocaleDateString("id-ID",{day:"2-digit",month:"short"});
-   const lastDate=new Date(last.time_ms).toLocaleDateString("id-ID",{day:"2-digit",month:"short"});
-   const from=svgElement("text",{x:left,y:190,fill:"#91a0af","font-size":10});from.textContent=firstDate;svg.append(from);
-   const to=svgElement("text",{x:right,y:190,"text-anchor":"end",fill:"#91a0af","font-size":10});to.textContent=lastDate;svg.append(to);
-  }else{
-   const message=svgElement("text",{x:(left+right)/2,y:88,"text-anchor":"middle",fill:"#91a0af","font-size":12});
-   message.textContent=qdr.reason||"Menunggu data QDR dari Binance Futures.";
-   svg.append(message);
-  }
-  qdrPanel.append(svg);
-  const note=document.createElement("p");note.className="qdr-note";
-  note.textContent="Satu rumus saja: QDR asli CYT Screening V2, skala 0–100. Setiap titik memakai rolling 90 candle harian tertutup; 90 titik membutuhkan 179 candle tertutup. Data indikator dimuat untuk koin yang sedang dibuka, terpisah dari gerbang Stage 1.";
-  qdrPanel.append(note);
- };
- const existingQdr=row.stage2?.qdr_history;
- if(existingQdr?.status==="READY"&&Array.isArray(existingQdr.points)&&existingQdr.points.length){
-  renderQdr(existingQdr);
- }else{
-  renderQdr({status:"LOADING",reason:"Mengambil 179 candle harian tertutup dari Binance Futures..."});
-  if(validSymbol){
-   fetch("/api/indicator/qdr?symbol="+encodeURIComponent(safeSymbol),{headers:{"Accept":"application/json"}})
-    .then(async response=>{
-     const data=await response.json().catch(()=>({}));
-     if(!response.ok)throw new Error(data.detail||("HTTP "+response.status));
-     return data;
-    })
-    .then(data=>renderQdr(data))
-    .catch(error=>renderQdr({status:"ERROR",reason:"Gagal mengambil histori QDR: "+error.message}));
-  }else{
-   renderQdr({status:"ERROR",reason:"Simbol Futures tidak valid."});
-  }
- }
- panel.append(qdrPanel);root.append(panel);
+ select.addEventListener("change",()=>{candlesSeries.setData([]);loadChart()});loadChart();
 }
 function selectRow(row){
  $("workspaceHint").textContent=row.symbol+" · Chart harga dan QDR CYT";
