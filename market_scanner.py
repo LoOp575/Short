@@ -237,7 +237,9 @@ def fetch_qdr_indicator_history(
 
     current_ms = int(now_ms if now_ms is not None else time.time() * 1000)
     interval_ms = interval_ms_map[interval]
-    candles = _fetch_candles(normalized, interval, 180, interval_ms)
+    points = 90 if interval == "1d" else 300
+    raw_limit = 180 if interval == "1d" else 400
+    candles = _fetch_candles(normalized, interval, raw_limit, interval_ms)
     try:
         if interval == "1d":
             # Preserve exact parity with the existing daily Stage 2 QDR.
@@ -251,7 +253,7 @@ def fetch_qdr_indicator_history(
             history = build_qdr_timeframe_history(
                 candles,
                 interval_ms=interval_ms,
-                points=90,
+                points=points,
             )
     except Stage2DataError as exc:
         return {
@@ -260,7 +262,7 @@ def fetch_qdr_indicator_history(
             "mode": "TIMEFRAME_ADAPTIVE_DISPLAY_ONLY" if interval != "1d" else "DAILY_STAGE2_PARITY",
             "symbol": normalized,
             "interval": interval,
-            "required_closed_candles": 179,
+            "required_closed_candles": 179 if interval == "1d" else 389,
             "available_closed_candles": len(candles),
             "reason": str(exc),
             "points": [],
