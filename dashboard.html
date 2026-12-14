@@ -23,6 +23,37 @@ button,select,input{font:inherit}button{cursor:pointer}.shell{max-width:1480px;m
 .qdr-note{margin:7px 0 0;color:var(--muted);font-size:11px;line-height:1.5}
 @media(max-width:540px){.stage1-market-panel{padding:8px}.tradingview-frame{height:340px}}
 
+
+/* ARI Short focused Stage 1 workspace redesign */
+.market-workspace{margin:22px 0 16px}
+.workspace-heading{display:flex;justify-content:space-between;align-items:end;gap:12px;margin-bottom:12px}
+.workspace-heading h2{font-size:22px;line-height:1.2;margin:5px 0}
+.workspace-heading p{margin:0;color:var(--muted);font-size:12px}
+.market-workspace .stage1-market-panel{margin:0;padding:16px;background:linear-gradient(160deg,#111d29,#0b121a);border-color:#2b3b4c;border-radius:14px}
+.market-workspace .tradingview-frame{height:520px}
+.market-workspace .qdr-shell{margin-top:14px;padding:15px;background:#0a121b;border-color:#2b3b4c}
+.market-workspace .qdr-head strong{font-size:14px}
+.market-workspace .qdr-svg{min-height:190px}
+.market-workspace .qdr-note{max-width:900px}
+.stats{grid-template-columns:repeat(4,minmax(0,1fr));margin:14px 0}
+.stats .card:nth-child(4),.stats .card:nth-child(n+6){display:none}
+.toolbar{margin-top:24px}
+.bottom{grid-template-columns:1fr}
+.bottom .method{display:none}
+.bottom .detail{background:transparent;border:0;padding:0}
+.bottom .detail>h3{font-size:16px}
+@media(max-width:900px){
+ .market-workspace .tradingview-frame{height:430px}
+ .workspace-heading{align-items:flex-start;flex-direction:column}
+}
+@media(max-width:540px){
+ .market-workspace{margin:16px 0}
+ .market-workspace .stage1-market-panel{padding:9px}
+ .market-workspace .tradingview-frame{height:360px}
+ .market-workspace .qdr-shell{padding:10px}
+ .workspace-heading h2{font-size:19px}
+ .stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+}
 </style>
 </head>
 <body>
@@ -32,10 +63,17 @@ button,select,input{font:inherit}button{cursor:pointer}.shell{max-width:1480px;m
  <div class="pills"><span class="pill"><i class="dot" id="apiDot"></i><span id="apiState">CONNECTING</span></span><span class="pill">BINANCE USD-M FUTURES · PUBLIC DATA</span></div>
 </header>
 <section class="hero">
- <div><div class="eyebrow">LIVE MARKET RADAR</div><h2>Automatic Market Scanner</h2><p>Scan all trading USDT perpetual contracts automatically. No candidate cap. No trade execution.</p></div>
+ <div><div class="eyebrow">LIVE MARKET RADAR</div><h2>Market Scanner</h2><p>Chart utama, indikator QDR CYT, dan pemindaian seluruh USDT perpetual.</p></div>
  <div class="controls"><button class="btn primary" id="scanBtn">↻ Scan all Futures</button></div>
 </section>
-<section class="stats">
+<section class="market-workspace" aria-label="Chart utama dan indikator QDR">
+ <div class="workspace-heading">
+  <div><div class="eyebrow">MARKET ANALYSIS</div><h2>Chart &amp; indikator</h2><p id="workspaceHint">Pilih koin dari scanner untuk mengganti chart dan QDR.</p></div>
+  <span class="pill">BINANCE USD-M FUTURES</span>
+ </div>
+ <div id="marketWorkspace"></div>
+</section>
+<section class="stats" id="stats">
  <div class="card"><div class="stat-label">Pairs scanned</div><div class="stat-value" id="scanned">—</div><div class="stat-note">All trading Binance USDT perpetuals</div></div>
  <div class="card"><div class="stat-label">Rebound candidates</div><div class="stat-value" id="rebound">—</div><div class="stat-note">At least +3% from rolling 24h low</div></div>
  <div class="card"><div class="stat-label">Sideways confirmed</div><div class="stat-value" id="sideways">—</div><div class="stat-note">15m structure confirmation</div></div>
@@ -49,7 +87,7 @@ button,select,input{font:inherit}button{cursor:pointer}.shell{max-width:1480px;m
 </section>
 <div class="error" id="error"></div>
 <section class="toolbar">
- <h3>Market opportunities <span class="tag" id="rowCount">0 PAIRS</span></h3>
+ <h3>Hasil Scanner Stage 1 <span class="tag" id="rowCount">0 PAIRS</span></h3>
  <div class="filters"><input id="search" placeholder="Search symbol…" aria-label="Search symbol"><select id="filter"><option value="ALL">All states</option><option value="REBOUND">Rebound ≥3%</option><option value="SIDEWAYS">Sideways</option><option value="STAGE2_PASS">Stage 2 PASS</option><option value="GATEFLOW">GateFlow</option><option value="MONITOR">Post-sideways monitor</option><option value="ERROR">Scan errors</option></select><label class="switch"><input type="checkbox" id="auto" checked> Auto refresh · 60s</label></div>
 </section>
 <div class="table-wrap"><table><thead><tr><th>Asset / pair</th><th>24h change</th><th>24h quote volume</th><th>Rebound from low</th><th>Sideways 15m</th><th>Stage 2 · Daily</th><th>Anomaly 5m</th><th>Behavior interpretation</th><th>Post-sideways monitor</th><th>GateFlow 15m</th><th>Scanner state</th><th>Review</th></tr></thead><tbody id="rows"><tr><td colspan="12" class="empty">Connecting to Binance market scanner…</td></tr></tbody></table></div>
@@ -154,7 +192,7 @@ function renderStage3(root,row){
 function renderStage1MarketChart(root,row){
  const panel=document.createElement("section");panel.className="stage1-market-panel";
  const head=document.createElement("div");head.className="stage1-panel-head";
- const title=document.createElement("h3");title.textContent="Chart Harga · TradingView";
+ const title=document.createElement("h3");title.textContent=(row.symbol||"Market")+" · TradingView";
  const controls=document.createElement("label");controls.className="stage1-timeframe";controls.textContent="Timeframe ";
  const select=document.createElement("select");select.setAttribute("aria-label","TradingView chart timeframe");
  [["15","15 menit"],["60","1 jam"],["240","4 jam"],["D","1 hari"]].forEach(([value,label])=>{const option=document.createElement("option");option.value=value;option.textContent=label;if(value==="15")option.selected=true;select.append(option)});
@@ -232,6 +270,7 @@ function renderStage1MarketChart(root,row){
  panel.append(qdrPanel);root.append(panel);
 }
 function selectRow(row){
+ $("workspaceHint").textContent=row.symbol+" · Chart harga dan QDR CYT";
  $("selectedHint").textContent=row.symbol+" · "+row.state+" · Stage 1: "+(row.stage1_timeframe||"15m")+" · "+(row.stage1_candles_15m??row.candles_15m??0)+" Stage 1 closed 15m candles · follow-up 5m: "+(row.candles_5m??0);
  $("detailJson").textContent=JSON.stringify(row,null,2);
  const root=$("reviewContent");root.replaceChildren();
@@ -239,7 +278,7 @@ function selectRow(row){
  const grid=document.createElement("div");grid.className="review-grid";
  grid.append(reviewCard("Harga terakhir",num(row.last_price,8)),reviewCard("Perubahan 24 jam",pct(row.change_24h_pct)),reviewCard("Volume quote 24 jam",money(row.quote_volume_24h)),reviewCard("Rebound dari low 24h",pct(reb.rebound_from_24h_low_pct)));
  root.append(grid);
- renderStage1MarketChart(root,row);
+ renderStage1MarketChart($("marketWorkspace"),row);
  const heading=document.createElement("h3");heading.textContent="1. Mengapa koin ini masuk atau belum masuk kandidat";root.append(heading);
  if(row.state==="SCAN_ERROR")reviewLine(root,"Pemindaian gagal pada pasangan ini: "+(row.reason||"detail error tidak tersedia")+". Data belum cukup untuk memberi penilaian.");
  else if(row.state==="INSUFFICIENT_DATA")reviewLine(root,row.reason||"Riwayat candle tertutup belum cukup untuk evaluasi penuh 24 jam.");
@@ -328,6 +367,7 @@ async function runScan(){
 }
 function schedule(){if(timer)clearInterval(timer);timer=null;if($("auto").checked)timer=setInterval(runScan,60000)}
 $("scanBtn").addEventListener("click",runScan);$("search").addEventListener("input",renderRows);$("filter").addEventListener("change",renderRows);$("auto").addEventListener("change",schedule);
+renderStage1MarketChart($("marketWorkspace"),{symbol:"BTCUSDT"});
 runScan();schedule();
 </script>
 </body></html>
