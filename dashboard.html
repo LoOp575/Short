@@ -30,10 +30,10 @@ button,select,input{font:inherit}button{cursor:pointer}.shell{max-width:1480px;m
 .workspace-heading h2{font-size:22px;line-height:1.2;margin:5px 0}
 .workspace-heading p{margin:0;color:var(--muted);font-size:12px}
 .market-workspace .stage1-market-panel{margin:0;padding:16px;background:linear-gradient(160deg,#111d29,#0b121a);border-color:#2b3b4c;border-radius:14px}
-.market-workspace .integrated-price-chart{height:480px}
+.market-workspace .integrated-price-chart{height:420px;min-height:0;overflow:hidden}
 .market-workspace .qdr-shell{margin-top:0;padding:12px 15px 10px;background:#0a121b;border:0;border-top:1px solid #2b3b4c;border-radius:0}
 .market-workspace .qdr-head strong{font-size:14px}
-.market-workspace .integrated-qdr-chart{height:160px}
+.market-workspace .integrated-qdr-chart{height:150px;min-height:0;overflow:hidden}
 .market-workspace .qdr-note{max-width:900px}
 .stats{grid-template-columns:repeat(4,minmax(0,1fr));margin:14px 0}
 .stats .card:nth-child(4),.stats .card:nth-child(n+6){display:none}
@@ -43,13 +43,13 @@ button,select,input{font:inherit}button{cursor:pointer}.shell{max-width:1480px;m
 .bottom .detail{background:transparent;border:0;padding:0}
 .bottom .detail>h3{font-size:16px}
 @media(max-width:900px){
- .market-workspace .integrated-price-chart{height:390px}
+ .market-workspace .integrated-price-chart{height:360px}
  .workspace-heading{align-items:flex-start;flex-direction:column}
 }
 @media(max-width:540px){
  .market-workspace{margin:16px 0}
  .market-workspace .stage1-market-panel{padding:9px}
- .market-workspace .integrated-price-chart{height:320px}.market-workspace .integrated-qdr-chart{height:145px}
+ .market-workspace .integrated-price-chart{height:300px}.market-workspace .integrated-qdr-chart{height:130px}
  .market-workspace .qdr-shell{padding:10px}
  .workspace-heading h2{font-size:19px}
  .stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
@@ -217,8 +217,8 @@ function renderStage1MarketChart(root,row){
  if(!validSymbol){qdrState.textContent="SIMBOL TIDAK VALID";return}
  if(!window.LightweightCharts){qdrState.textContent="CHART LIBRARY TIDAK TERSEDIA";priceWrap.textContent="Library chart gagal dimuat. Muat ulang halaman.";return}
  const common={layout:{background:{type:"solid",color:"#0b121a"},textColor:"#91a0af",fontFamily:"Inter,system-ui,sans-serif"},grid:{vertLines:{color:"#1b2936"},horzLines:{color:"#1b2936"}},rightPriceScale:{borderColor:"#2a3948"},timeScale:{borderColor:"#2a3948",timeVisible:true,secondsVisible:false},crosshair:{mode:0},handleScroll:{mouseWheel:true,pressedMouseMove:true,horzTouchDrag:true,vertTouchDrag:false},handleScale:{axisPressedMouseMove:true,mouseWheel:true,pinch:true}};
- const priceChart=LightweightCharts.createChart(priceWrap,{...common,width:priceWrap.clientWidth,height:430,timeScale:{...common.timeScale,visible:false}});
- const qdrChart=LightweightCharts.createChart(qdrChartWrap,{...common,width:qdrChartWrap.clientWidth,height:166,rightPriceScale:{borderColor:"#2a3948",scaleMargins:{top:.08,bottom:.08}},timeScale:{...common.timeScale,timeVisible:true}});
+ const priceChart=LightweightCharts.createChart(priceWrap,{...common,width:priceWrap.clientWidth,height:priceWrap.clientHeight||420,timeScale:{...common.timeScale,visible:false}});
+ const qdrChart=LightweightCharts.createChart(qdrChartWrap,{...common,width:qdrChartWrap.clientWidth,height:qdrChartWrap.clientHeight||150,rightPriceScale:{borderColor:"#2a3948",scaleMargins:{top:.08,bottom:.08}},timeScale:{...common.timeScale,timeVisible:true}});
  const candlesSeries=priceChart.addCandlestickSeries({upColor:"#48d6a0",downColor:"#ff737d",borderUpColor:"#48d6a0",borderDownColor:"#ff737d",wickUpColor:"#48d6a0",wickDownColor:"#ff737d",priceLineVisible:true});
  const qdrSeries=qdrChart.addLineSeries({color:"#42b8ff",lineWidth:2,priceLineVisible:false,lastValueVisible:true,priceScaleId:"right",autoscaleInfoProvider:()=>({priceRange:{minValue:0,maxValue:100}})});
  let syncing=false,syncingCrosshair=false,qdrByDay=new Map(),candleByDay=new Map();
@@ -238,7 +238,7 @@ function renderStage1MarketChart(root,row){
   const candle=candleByDay.get(Math.floor(sec/86400)*86400);
   if(candle)priceChart.setCrosshairPosition(candle.close,candle.time,candlesSeries);else priceChart.clearCrosshairPosition();syncingCrosshair=false;
  });
- const resize=()=>{if(priceWrap.clientWidth){priceChart.applyOptions({width:priceWrap.clientWidth});qdrChart.applyOptions({width:qdrChartWrap.clientWidth})}};
+ const resize=()=>{if(priceWrap.clientWidth&&priceWrap.clientHeight){priceChart.applyOptions({width:priceWrap.clientWidth,height:priceWrap.clientHeight});qdrChart.applyOptions({width:qdrChartWrap.clientWidth,height:qdrChartWrap.clientHeight})}};
  if("ResizeObserver" in window){const observer=new ResizeObserver(resize);observer.observe(priceWrap);observer.observe(qdrChartWrap)}
  const loadChart=async()=>{
   priceWrap.dataset.loading="true";qdrState.textContent="MEMUAT DATA";
