@@ -14,7 +14,7 @@ from fastapi.responses import HTMLResponse
 
 from ari_anomaly import analyze_anomalies
 from ari_gateflow import detect_gateflow
-from market_scanner import MarketDataError, scan_market, fetch_qdr_indicator_history
+from market_scanner import MarketDataError, scan_market, fetch_qdr_indicator_history, _fetch_candles
 from ari_lifecycle import build_event_lifecycle
 from ari_classifier import classify_behavior
 from ari_monitor import monitor_post_sideways
@@ -105,6 +105,24 @@ def qdr_indicator(symbol: str) -> dict[str, Any]:
     """Return a standalone CYT QDR line for one selected Futures symbol."""
     try:
         return fetch_qdr_indicator_history(symbol)
+    except MarketDataError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+@app.get("/api/market/candles")
+def market_candles(symbol: str, interval: str = "1d", limit: int = 300) -> dict[str, Any]:
+    """Return closed Binance USD-M candles for the integrated price/QDR chart."""
+    normalized = str(symbol or "").strip().upper()
+    if not normalized.endswith("USDT") or not normalized[:-4].isalnum() or not (3 <= len(normalized) <= 34):
+        raise HTTPException(status_code=422, detail="Symbol must be a Binance USD-M USDT perpetual.")
+    interval_ms = {"15m": 900_000, "1h": 3_600_000, "4h": 14_400_000, "1d": 86_400_000}
+    if interval not in interval_ms:
+        raise HTTPException(status_code=422, detail="interval must be one of 15m, 1h, 4h, or 1d.")
+    if limit < 50 or limit > 500:
+        raise HTTPException(status_code=422, detail="limit must be between 50 and 500.")
+    try:
+        candles = _fetch_candles(normalized, interval, limit, interval_ms[interval])
+        return {"symbol": normalized, "interval": interval, "candles": candles}
     except MarketDataError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
 
