@@ -212,7 +212,7 @@ function renderStage1MarketChart(root,row){
  const qdrState=document.createElement("span");qdrState.className="status warn";qdrState.textContent="MEMUAT QDR";
  qdrHead.append(qdrTitle,qdrState);
  const qdrChartWrap=document.createElement("div");qdrChartWrap.className="integrated-qdr-chart";
- const note=document.createElement("p");note.className="qdr-note";note.textContent="QDR asli CYT Screening V2 · skala 0–100 · 90 titik rolling dari candle harian tertutup. Crosshair dan rentang waktu diselaraskan dengan chart harga.";
+ const note=document.createElement("p");note.className="qdr-note";note.textContent="QDR CYT · skala 0–100 · 90 candle tertutup pada timeframe aktif. Rumus dan bobot tetap; screening Stage 2 tetap memakai 90 candle harian.";
  qdrWrap.append(qdrHead,qdrChartWrap,note);panel.append(priceWrap,qdrWrap);root.append(panel);
  if(!validSymbol){qdrState.textContent="SIMBOL TIDAK VALID";return}
  if(!window.LightweightCharts){qdrState.textContent="CHART LIBRARY TIDAK TERSEDIA";priceWrap.textContent="Library chart gagal dimuat. Muat ulang halaman.";return}
@@ -248,8 +248,14 @@ function renderStage1MarketChart(root,row){
    const candles=(payload.candles||[]).filter(c=>Number.isFinite(Number(c.timestamp))&&["open","high","low","close"].every(k=>Number.isFinite(Number(c[k])))).map(c=>({time:Math.floor(Number(c.timestamp)/1000),open:Number(c.open),high:Number(c.high),low:Number(c.low),close:Number(c.close)}));
    if(!candles.length)throw new Error("Histori candle kosong.");
    candleByDay=new Map(candles.map(c=>[Math.floor(c.time/86400)*86400,c]));candlesSeries.setData(candles);priceChart.timeScale().fitContent();
-   let qdr=row.stage2?.qdr_history?.status==="READY"?row.stage2.qdr_history:null;
-   if(!qdr){const qr=await fetch("/api/indicator/qdr?symbol="+encodeURIComponent(safeSymbol),{headers:{"Accept":"application/json"}});const qdata=await qr.json().catch(()=>({}));if(!qr.ok)throw new Error(qdata.detail||("QDR HTTP "+qr.status));qdr=qdata}
+   let qdr=select.value==="1d"&&row.stage2?.qdr_history?.status==="READY"?row.stage2.qdr_history:null;
+   if(!qdr){
+    const qdrUrl="/api/indicator/qdr?symbol="+encodeURIComponent(safeSymbol)+"&interval="+encodeURIComponent(select.value);
+    const qr=await fetch(qdrUrl,{headers:{"Accept":"application/json"}});
+    const qdata=await qr.json().catch(()=>({}));
+    if(!qr.ok)throw new Error(qdata.detail||("QDR HTTP "+qr.status));
+    qdr=qdata;
+   }
    const points=(qdr.points||[]).filter(p=>Number.isFinite(Number(p.time_ms))&&Number.isFinite(Number(p.value))).map(p=>({time:Math.floor(Number(p.time_ms)/1000),value:Math.max(0,Math.min(100,Number(p.value)))}));
    if(qdr.status!=="READY"||!points.length)throw new Error(qdr.reason||"Histori QDR belum tersedia.");
    qdrByDay=new Map(points.map(p=>[Math.floor(p.time/86400)*86400,p]));qdrSeries.setData(points);
