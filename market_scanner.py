@@ -24,7 +24,7 @@ from ari_classifier import classify_behavior
 from ari_monitor import monitor_post_sideways
 from ari_memory import persist_scan_event
 from ari_stage2_engine import analyze_stage2, Stage2DataError
-from ari_qdr_history import build_qdr_history
+from ari_qdr_history import build_qdr_history, build_qdr_timeframe_history
 from ari_stage3_engine import analyze_gt_probability, Stage3DataError, liquidation_magnet, liquidity_pressure
 from ari_stage3_data import (
     Stage3AdapterError,
@@ -215,35 +215,62 @@ def _fetch_candles(symbol: str, interval: str, limit: int, interval_ms: int) -> 
     return parse_binance_klines(raw, interval_ms)
 
 
-def fetch_qdr_indicator_history(symbol: str, *, now_ms: int | None = None) -> dict[str, Any]:
-    """Fetch closed daily Futures candles and build a standalone QDR line."""
+def fetch_qdr_indicator_history(
+    symbol: str,
+    *,
+    interval: str = "1d",
+    now_ms: int | None = None,
+) -> dict[str, Any]:
+    """Fetch closed Futures candles and build a timeframe-matched display QDR line."""
     normalized = str(symbol or "").strip().upper()
     if not normalized.endswith("USDT") or not normalized[:-4].isalnum() or not (3 <= len(normalized) <= 34):
         raise MarketDataError("Symbol must be a Binance USD-M USDT perpetual, for example BTCUSDT.")
 
+    interval_ms_map = {
+        "15m": 900_000,
+        "1h": 3_600_000,
+        "4h": 14_400_000,
+        "1d": 86_400_000,
+    }
+    if interval not in interval_ms_map:
+        raise MarketDataError("QDR interval must be one of 15m, 1h, 4h, or 1d.")
+
     current_ms = int(now_ms if now_ms is not None else time.time() * 1000)
-    # Binance's kline limit counts the currently open candle. parse_binance_klines
-    # removes that candle, so request 180 to retain 179 fully closed daily candles.
-    candles = _fetch_candles(normalized, "1d", 180, 86_400_000)
+    interval_ms = interval_ms_map[interval]
+    candles = _fetch_candles(normalized, interval, 180, interval_ms)
     try:
-        history = build_qdr_history(
-            candles,
-            points=90,
-            symbol=normalized,
-            now_ms=current_ms,
-        )
+        if interval == "1d":
+            # Preserve exact parity with the existing daily Stage 2 QDR.
+            history = build_qdr_history(
+                candles,
+                points=90,
+                symbol=normalized,
+                now_ms=current_ms,
+            )
+        else:
+            history = build_qdr_timeframe_history(
+                candles,
+                interval_ms=interval_ms,
+                points=90,
+            )
     except Stage2DataError as exc:
         return {
             "status": "INSUFFICIENT_HISTORY",
             "formula": "CYT_SCREENING_V2_QDR",
+            "mode": "TIMEFRAME_ADAPTIVE_DISPLAY_ONLY" if interval != "1d" else "DAILY_STAGE2_PARITY",
             "symbol": normalized,
-            "required_closed_daily_candles": 179,
-            "available_closed_daily_candles": len(candles),
+            "interval": interval,
+            "required_closed_candles": 179,
+            "available_closed_candles": len(candles),
             "reason": str(exc),
             "points": [],
         }
-    return {"symbol": normalized, **history}
-
+    return {
+        "symbol": normalized,
+        "interval": interval,
+        "mode": "DAILY_STAGE2_PARITY" if interval == "1d" else "TIMEFRAME_ADAPTIVE_DISPLAY_ONLY",
+        **history,
+    }
 
 def _scan_one(ticker: dict[str, Any]) -> dict[str, Any]:
     symbol = ticker["symbol"]
