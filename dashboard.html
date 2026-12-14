@@ -243,7 +243,7 @@ function renderStage1MarketChart(root,row){
  const loadChart=async()=>{
   priceWrap.dataset.loading="true";qdrState.textContent="MEMUAT DATA";
   try{
-   const response=await fetch("/api/market/candles?symbol="+encodeURIComponent(safeSymbol)+"&interval="+encodeURIComponent(select.value)+"&limit="+(select.value==="1d"?90:300)",{headers:{"Accept":"application/json"}});
+   const response=await fetch("/api/market/candles?symbol="+encodeURIComponent(safeSymbol)+"&interval="+encodeURIComponent(select.value)+"&limit="+(select.value==="1d"?90:300),{headers:{"Accept":"application/json"}});
    const payload=await response.json().catch(()=>({}));if(!response.ok)throw new Error(payload.detail||("HTTP "+response.status));
    const candles=(payload.candles||[]).filter(c=>Number.isFinite(Number(c.timestamp))&&["open","high","low","close"].every(k=>Number.isFinite(Number(c[k])))).map(c=>({time:Math.floor(Number(c.timestamp)/1000),open:Number(c.open),high:Number(c.high),low:Number(c.low),close:Number(c.close)}));
    if(!candles.length)throw new Error("Histori candle kosong.");
