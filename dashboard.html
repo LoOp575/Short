@@ -54,6 +54,11 @@ button,select,input{font:inherit}button{cursor:pointer}.shell{max-width:1480px;m
  .workspace-heading h2{font-size:19px}
  .stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 }
+
+/* Keep the scanner table focused on Stage 1 evidence */
+#rows td:nth-child(3),#rows td:nth-child(6),#rows td:nth-child(7),#rows td:nth-child(8),#rows td:nth-child(9),#rows td:nth-child(10),
+.table-wrap th:nth-child(3),.table-wrap th:nth-child(6),.table-wrap th:nth-child(7),.table-wrap th:nth-child(8),.table-wrap th:nth-child(9),.table-wrap th:nth-child(10){display:none}
+.table-wrap table{min-width:640px}
 </style>
 </head>
 <body>
@@ -190,6 +195,7 @@ function renderStage3(root,row){
 }
 
 function renderStage1MarketChart(root,row){
+ root.replaceChildren();
  const panel=document.createElement("section");panel.className="stage1-market-panel";
  const head=document.createElement("div");head.className="stage1-panel-head";
  const title=document.createElement("h3");title.textContent=(row.symbol||"Market")+" · TradingView";
@@ -302,6 +308,7 @@ function selectRow(row){
   "Range compression: "+fmt(metrics.range_compression_ratio,4)+" (maks "+fmt(side.thresholds?.range_compression_ratio_max,2)+") · "+(checks.range_compression_pass?"LULUS":"BELUM LULUS")
  ];
  if(side.metrics)reviewList(root,checksList);
+ return; // Stage 1 UI only; later-stage engines remain untouched.
  const s2=row.stage2||{},s2Scores=s2.scores||{},s2Features=s2.features||{},daily=s2.daily_close_confirmation||{};
   const s2Heading=document.createElement("h3");s2Heading.textContent="2. Tahap 2 · CYT Screening V2 · 90 candle harian";root.append(s2Heading);
   if(s2.ok){
