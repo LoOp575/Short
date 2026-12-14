@@ -101,10 +101,10 @@ def market_scan() -> dict[str, Any]:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
 
 @app.get("/api/indicator/qdr")
-def qdr_indicator(symbol: str) -> dict[str, Any]:
-    """Return a standalone CYT QDR line for one selected Futures symbol."""
+def qdr_indicator(symbol: str, interval: str = "1d") -> dict[str, Any]:
+    """Return CYT QDR display history matching the selected chart timeframe."""
     try:
-        return fetch_qdr_indicator_history(symbol)
+        return fetch_qdr_indicator_history(symbol, interval=interval)
     except MarketDataError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
 
