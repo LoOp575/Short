@@ -22,8 +22,8 @@ def build_qdr_history(
     Each point is the QDR score from one 90-closed-daily-candle window.
     Ninety output points therefore require 179 closed daily candles.
     """
-    if not isinstance(points, int) or points < 1 or points > 90:
-        raise Stage2DataError("QDR history points must be an integer from 1 to 90.")
+    if not isinstance(points, int) or points < 1 or points > 300:
+        raise Stage2DataError("Timeframe QDR history points must be an integer from 1 to 300.")
 
     rows = list(candles)
     required = DAILY_CANDLE_COUNT + points - 1
