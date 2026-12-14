@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from typing import Any, Iterable
-from math import isfinite
+from math import exp, isfinite
 
 from ari_stage2_config import DAILY_CANDLE_COUNT
 from ari_stage2_engine import Stage2DataError, analyze_stage2
