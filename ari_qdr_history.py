@@ -129,10 +129,14 @@ def build_qdr_timeframe_history(
             raise Stage2DataError(f"QDR candle {index}: taker-buy volume exceeds total volume.")
         try:
             close_time = int(raw.get("close_time", raw.get("closeTime")))
+            open_time = int(raw.get("timestamp", raw.get("open_time", raw.get("openTime"))))
         except (TypeError, ValueError):
-            raise Stage2DataError(f"QDR candle {index}: close_time is required.") from None
+            raise Stage2DataError(f"QDR candle {index}: open_time and close_time are required.") from None
         if previous_time is not None and close_time - previous_time != interval_ms:
             raise Stage2DataError("QDR history contains a missing or irregular candle interval.")
+        if normalized and open_time - int(normalized[-1]["timestamp"]) != interval_ms:
+            raise Stage2DataError("QDR history contains a missing or irregular candle open-time interval.")
+        item["timestamp"] = open_time
         item["close_time"] = close_time
         normalized.append(item)
         previous_time = close_time
@@ -164,7 +168,7 @@ def build_qdr_timeframe_history(
             * (1.0 + taker_share)
         )
         score = 100.0 * max(0.0, qdr_raw) / (max(0.0, qdr_raw) + 0.45)
-        series.append({"time_ms": int(window[-1]["close_time"]), "value": round(score, 2)})
+        series.append({"time_ms": int(window[-1]["timestamp"]), "value": round(score, 2)})
 
     return {
         "status": "READY",
