@@ -99,16 +99,17 @@ class QDRHistoryTests(unittest.TestCase):
 
     def test_standalone_indicator_requests_selected_intraday_interval(self):
         interval_ms = 15 * 60 * 1000
-        candles = make_daily_candles(179)
+        candles = make_daily_candles(389)
         for index, candle in enumerate(candles):
             candle["timestamp"] = 1_700_000_000_000 + index * interval_ms
             candle["close_time"] = candle["timestamp"] + interval_ms - 1
         with patch("market_scanner._fetch_candles", return_value=candles) as fetch:
             result = fetch_qdr_indicator_history("BTCUSDT", interval="15m")
-        fetch.assert_called_once_with("BTCUSDT", "15m", 180, interval_ms)
+        fetch.assert_called_once_with("BTCUSDT", "15m", 400, interval_ms)
         self.assertEqual(result["status"], "READY")
         self.assertEqual(result["interval"], "15m")
         self.assertEqual(result["mode"], "TIMEFRAME_ADAPTIVE_DISPLAY_ONLY")
+        self.assertEqual(result["points_count"], 300)
     def test_standalone_indicator_rejects_invalid_symbol(self):
         with self.assertRaisesRegex(Exception, "USDT perpetual"):
             fetch_qdr_indicator_history("../BTC")
