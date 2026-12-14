@@ -221,27 +221,29 @@ function renderStage1MarketChart(root,row){
  const qdrChart=LightweightCharts.createChart(qdrChartWrap,{...common,width:qdrChartWrap.clientWidth,height:166,rightPriceScale:{borderColor:"#2a3948",scaleMargins:{top:.08,bottom:.08}},timeScale:{...common.timeScale,timeVisible:true}});
  const candlesSeries=priceChart.addCandlestickSeries({upColor:"#48d6a0",downColor:"#ff737d",borderUpColor:"#48d6a0",borderDownColor:"#ff737d",wickUpColor:"#48d6a0",wickDownColor:"#ff737d",priceLineVisible:true});
  const qdrSeries=qdrChart.addLineSeries({color:"#42b8ff",lineWidth:2,priceLineVisible:false,lastValueVisible:true,priceScaleId:"right",autoscaleInfoProvider:()=>({priceRange:{minValue:0,maxValue:100}})});
- let syncing=false,qdrByDay=new Map(),candleByDay=new Map();
+ let syncing=false,syncingCrosshair=false,qdrByDay=new Map(),candleByDay=new Map();
  const syncRanges=(source,target)=>source.timeScale().subscribeVisibleTimeRangeChange(range=>{if(syncing||!range)return;syncing=true;try{target.timeScale().setVisibleRange(range)}catch(_e){}syncing=false});
  syncRanges(priceChart,qdrChart);syncRanges(qdrChart,priceChart);
  priceChart.subscribeCrosshairMove(param=>{
-  if(!param.time){qdrChart.clearCrosshairPosition();return}
+  if(syncingCrosshair)return;syncingCrosshair=true;
+  if(!param.time){qdrChart.clearCrosshairPosition();syncingCrosshair=false;return}
   const sec=typeof param.time==="number"?param.time:Math.floor(Date.UTC(param.time.year,param.time.month-1,param.time.day)/1000);
   const point=qdrByDay.get(Math.floor(sec/86400)*86400);
-  if(point)qdrChart.setCrosshairPosition(point.value,point.time,qdrSeries);else qdrChart.clearCrosshairPosition();
+  if(point)qdrChart.setCrosshairPosition(point.value,point.time,qdrSeries);else qdrChart.clearCrosshairPosition();syncingCrosshair=false;
  });
  qdrChart.subscribeCrosshairMove(param=>{
-  if(!param.time){priceChart.clearCrosshairPosition();return}
+  if(syncingCrosshair)return;syncingCrosshair=true;
+  if(!param.time){priceChart.clearCrosshairPosition();syncingCrosshair=false;return}
   const sec=typeof param.time==="number"?param.time:Math.floor(Date.UTC(param.time.year,param.time.month-1,param.time.day)/1000);
   const candle=candleByDay.get(Math.floor(sec/86400)*86400);
-  if(candle)priceChart.setCrosshairPosition(candle.close,candle.time,candlesSeries);else priceChart.clearCrosshairPosition();
+  if(candle)priceChart.setCrosshairPosition(candle.close,candle.time,candlesSeries);else priceChart.clearCrosshairPosition();syncingCrosshair=false;
  });
  const resize=()=>{if(priceWrap.clientWidth){priceChart.applyOptions({width:priceWrap.clientWidth});qdrChart.applyOptions({width:qdrChartWrap.clientWidth})}};
  if("ResizeObserver" in window){const observer=new ResizeObserver(resize);observer.observe(priceWrap);observer.observe(qdrChartWrap)}
  const loadChart=async()=>{
   priceWrap.dataset.loading="true";qdrState.textContent="MEMUAT DATA";
   try{
-   const response=await fetch("/api/market/candles?symbol="+encodeURIComponent(safeSymbol)+"&interval="+encodeURIComponent(select.value)+"&limit=300",{headers:{"Accept":"application/json"}});
+   const response=await fetch("/api/market/candles?symbol="+encodeURIComponent(safeSymbol)+"&interval="+encodeURIComponent(select.value)+"&limit="+(select.value==="1d"?90:300)",{headers:{"Accept":"application/json"}});
    const payload=await response.json().catch(()=>({}));if(!response.ok)throw new Error(payload.detail||("HTTP "+response.status));
    const candles=(payload.candles||[]).filter(c=>Number.isFinite(Number(c.timestamp))&&["open","high","low","close"].every(k=>Number.isFinite(Number(c[k])))).map(c=>({time:Math.floor(Number(c.timestamp)/1000),open:Number(c.open),high:Number(c.high),low:Number(c.low),close:Number(c.close)}));
    if(!candles.length)throw new Error("Histori candle kosong.");
